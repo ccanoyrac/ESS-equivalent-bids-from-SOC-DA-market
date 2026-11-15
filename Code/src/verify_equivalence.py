@@ -81,10 +81,21 @@ class LP:
         self.nv += 1
 
     def row(self, coefs):
-        r = np.zeros(self.nv)
+        """Sparse row as {column: coefficient} (duplicate keys are summed)."""
+        r = {}
         for key, v in coefs:
-            r[self.idx[key]] += v
+            j = self.idx[key]
+            r[j] = r.get(j, 0.0) + v
         return r
+
+    def matrix(self, rows):
+        """Stack sparse rows into a CSR matrix with nv columns."""
+        import scipy.sparse as sp
+        R, C, V = [], [], []
+        for i, r in enumerate(rows):
+            for j, v in r.items():
+                R.append(i); C.append(j); V.append(v)
+        return sp.csr_matrix((V, (R, C)), shape=(len(rows), self.nv))
 
     def eq(self, coefs, rhs, tag):
         self.Aeq.append(self.row(coefs)); self.beq.append(rhs); self.tagE.append(tag)
@@ -185,8 +196,8 @@ def build(case, design, bids=None):
                 lp.le([(("g", e, t), dT * S["b"])] + prevL,
                       -S["smin"] + (S["g"] * S["s0"] if t == 0 else 0), ("nuL", e, t))      # (A10)
 
-    res = linprog(c, A_ub=np.array(lp.Aub) if lp.Aub else None, b_ub=lp.bub or None,
-                  A_eq=np.array(lp.Aeq), b_eq=lp.beq, bounds=bnd, method="highs")
+    res = linprog(c, A_ub=lp.matrix(lp.Aub) if lp.Aub else None, b_ub=lp.bub or None,
+                  A_eq=lp.matrix(lp.Aeq), b_eq=lp.beq, bounds=bnd, method="highs")
     assert res.status == 0, res.message
     return lp, res, A
 
