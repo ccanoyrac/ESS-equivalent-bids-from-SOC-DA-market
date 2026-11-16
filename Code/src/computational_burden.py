@@ -25,6 +25,21 @@ def instance(T, E, G=20):
     return dict(T=T, E=E, G=G, dT=24 / T, D=D, ren=ren, cost=cost, cap=cap, ramp=ramp, ess=ess)
 
 
+def instance_ext(T, E, seed=1, **kw):
+    """Instance from the extended Baldick system (experiments/baldick_ext.py): one inelastic
+    demand block, one renewable block at 0 $/MWh, n_thermal units without ramps, E batteries."""
+    from experiments.baldick_ext import ExtSettings, extended_case
+    c = extended_case(ExtSettings(T=T, n_ess=E, seed=seed, **kw))
+    th = [g for g in c["gens"] if g["kind"] == "thermal"]
+    ren = [g for g in c["gens"] if g["kind"] == "renewable"][0]
+    S = c["ess"]
+    arr = lambda k: np.array([e[k] for e in S], float)
+    return dict(T=T, E=E, G=len(th), dT=c["dT"], D=c["D"][0].copy(), ren=np.array(ren["blocks"][0][1]),
+                cost=np.array([g["blocks"][0][0] for g in th]), cap=np.array([g["blocks"][0][1][0] for g in th]),
+                ramp=None, ess=dict(a=arr("a"), b=arr("b"), g=arr("g"), eps=arr("eps"), zet=arr("zet"),
+                                    smax=arr("smax"), s0=arr("s0"), pbar=arr("pbar"), gbar=arr("gbar"), w=arr("w")))
+
+
 def build(I, design, u=None, c=None):
     T, E, G, dT = I["T"], I["E"], I["G"], I["dT"]; S = I["ess"]
     # variable layout: q[G,T], r[T] (renewable), p[E,T], g[E,T], (s[E,T] for SOC)
@@ -54,8 +69,8 @@ def build(I, design, u=None, c=None):
         cols = [iq(k, t) for k in range(G)] + [ir(t)] + [ig(e, t) for e in range(E)] + [ip(e, t) for e in range(E)]
         vals = [1.0] * (G + 1 + E) + [-1.0] * E
         add(Er, Ec, Ev, len(beq), cols, vals); beq.append(I["D"][t])
-    # (A6) ramps
-    for k in range(G):
+    # (A6) ramps (skipped when the instance has none, as in Baldick's system)
+    for k in (range(G) if I.get("ramp") is not None else []):
         for t in range(1, T):
             add(Ur, Uc, Uv, len(bub), [iq(k, t), iq(k, t - 1)], [1.0, -1.0]); bub.append(I["ramp"][k])
             add(Ur, Uc, Uv, len(bub), [iq(k, t - 1), iq(k, t)], [1.0, -1.0]); bub.append(I["ramp"][k])
@@ -97,14 +112,16 @@ def size(prob):
 FULL_GRID = [(24, 1), (24, 10), (24, 50), (24, 200), (96, 10), (96, 50), (96, 200), (288, 50), (288, 200)]
 
 
-def run(grid=FULL_GRID, reps=3, verbose=True):
-    """Solve both designs for every (T, E) in grid. Returns a list of dicts."""
+def run(grid=FULL_GRID, reps=3, verbose=True, make=None):
+    """Solve both designs for every (T, E) in grid. Returns a list of dicts.
+    `make(T, E)` builds the instance (default: the synthetic `instance`)."""
+    make = make or instance
     if verbose:
         print(f"{'T':>4} {'E':>4} | {'rows SOC/CD':>14} {'cols SOC/CD':>14} {'nnz SOC/CD':>15} | "
               f"{'simplex s SOC/CD':>18} {'IPM s SOC/CD':>16} | {'max|dlam|':>9}")
     out = []
     for T, E in grid:
-        I = instance(T, E)
+        I = make(T, E)
         P_soc = build(I, "SOC")
         r_soc, ts_soc = solve(P_soc, "highs-ds", reps)
         _, ti_soc = solve(P_soc, "highs-ipm", reps)
@@ -112,7 +129,8 @@ def run(grid=FULL_GRID, reps=3, verbose=True):
         dT = I["dT"]; S = I["ess"]
         lam = r_soc.eqlin.marginals[:T] / dT          # balance written as supply - demand = D
         pi = -r_soc.eqlin.marginals[T:].reshape(E, T)
-        nmu = -r_soc.ineqlin.marginals[2 * I["G"] * (T - 1):].reshape(E, T, 2)
+        off = 2 * I["G"] * (T - 1) if I.get("ramp") is not None else 0
+        nmu = -r_soc.ineqlin.marginals[off:].reshape(E, T, 2)
         nU, nL = nmu[:, :, 0], nmu[:, :, 1]
         u = S["a"][:, None] * (pi - nU) - S["eps"][:, None]; c = S["zet"][:, None] + S["b"][:, None] * (pi + nL)
         P_cd = build(I, "CD", u, c)
