@@ -93,16 +93,35 @@ def prop5_polyhedron(S, lam, p, g, s, T, dT):
             Aeq.append(cc); beq.append(lam[t] - ccc)
     return dict(Aeq=np.array(Aeq), beq=beq, Aub=np.array(Aub) if Aub else None, bub=bub or None, bnd=bnd, U=U, L=L)
 
-def pi_range(poly, T):
-    out, pts = [], []
-    for t in range(T):
-        for sgn in (1, -1):
-            e = np.zeros(3 * T); e[t] = sgn
-            r = linprog(e, A_ub=poly['Aub'], b_ub=poly['bub'], A_eq=poly['Aeq'], b_eq=poly['beq'], bounds=poly['bnd'], method='highs')
-            assert r.status == 0, r.message
-            pts.append(r.x)
-        out.append((pts[-2][t], pts[-1][t]))
-    return out, pts
+def _relax(poly, tol):
+    """Same polyhedron with every equality widened to |A x - b| <= tol."""
+    Aeq, beq = np.asarray(poly['Aeq']), np.asarray(poly['beq'], float)
+    Aub = [Aeq, -Aeq]; bub = [beq + tol, -beq + tol]
+    if poly['Aub'] is not None:
+        Aub.append(np.asarray(poly['Aub'])); bub.append(np.asarray(poly['bub'], float) + tol)
+    return dict(poly, Aeq=None, beq=None, Aub=np.vstack(Aub), bub=np.concatenate(bub))
+
+def pi_range(poly, T, tol=1e-5):
+    """Range of pi_t over the Prop.-5 polyhedron. If the exact polyhedron is infeasible
+    only because the schedule (p,g,s) comes from an LP solved to ~1e-7 accuracy, the
+    equalities are widened by `tol` ($/MWh) and the range is recomputed; a genuine
+    inconsistency (larger than tol) still raises."""
+    def solve(P):
+        out, pts = [], []
+        for t in range(T):
+            for sgn in (1, -1):
+                e = np.zeros(3 * T); e[t] = sgn
+                r = linprog(e, A_ub=P['Aub'], b_ub=P['bub'], A_eq=P['Aeq'], b_eq=P['beq'], bounds=P['bnd'], method='highs')
+                if r.status != 0: return None, r.message
+                pts.append(r.x)
+            out.append((pts[-2][t], pts[-1][t]))
+        return (out, pts), None
+    res, msg = solve(poly)
+    if res is None:
+        scale = max(1.0, float(np.max(np.abs(poly['beq']))))
+        res, msg2 = solve(_relax(poly, tol * scale))
+        assert res is not None, f"{msg} (also with tol={tol*scale:.1e}: {msg2})"
+    return res
 
 def dual_face_range(S, lam, T, dT, fss):
     """Range of pi_t over the dual optimal face of P^SS (independent cross-check)."""
