@@ -18,4 +18,5 @@ Thumbs.db
 
 ## Results (regenerable outputs, not source)
 Code/results/*
+Code/figures/out/
 !Code/results/.gitkeep

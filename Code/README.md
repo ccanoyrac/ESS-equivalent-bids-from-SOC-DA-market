@@ -1,144 +1,98 @@
-# ESS bidding: Baldick's SOC design vs. conventional curves, under forecast error
+# M2 experiments: SOC design vs hourly bids on the scaled DK1 system
 
-Working framework for `../experiments.md`'s stage-0/1 forecast-error experiments (read
-that first). Builds on the already-validated equivalence proof
-(`src/verify_equivalence.py`, `src/verify_price_based.py`) to measure how much welfare
-is lost when a storage owner's bid curve is built from a price **forecast** instead of
-the true clearing price -- and what drives the gap.
+The code compares two designs for storage in the day-ahead market, on DK1 data (1 Oct 2024 – 30 Apr 2025) scaled to the
+size of Baldick's reference example:
 
-The earlier GUIDE.md-based framework (real RTS-GMLC data, a different and now-superseded
-research direction) has been moved to `../Archive/guide_md_framework/`.
+- **World A, the SOC design:** the ISO clears each day with the batteries' state of charge inside the problem. Each battery
+  sends its technical data and its end value w'.
+- **World B, the existing hourly market:** each battery turns its own price forecast into hourly bids. Every hour clears on
+  its own, and in real time undeliverable schedules are repaired.
 
-## Layout
+Days are chained: each day starts with the energy left the day before. The loss of world B is SW_A − SW_B, reported as a
+share of the value of storage V.
+
+## Install
+
+```
+python -m venv .venv
+.venv\Scripts\activate            (macOS / Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+The DK1 data file is `Data/dk1/dk1_settlement_2024Oct_2025Apr.csv` in the repository root. To use another location, set
+the `M2_DATA` environment variable.
+
+## Run
+
+```
+cd Code
+python run_all.py --scope test --workers 2     # 2 jobs of 12 days, checks the installation (about 1 minute)
+python run_all.py --scope full --workers 8     # all runs of the report (several hours); finished jobs are skipped
+python run_all.py --summary                    # results/summary_w48.csv
+python figures/make_all.py                     # all figures of the report -> figures/out/
+python tests/test_reproduce.py --stored results --main    # reruns 25 days of 4 runs and compares with results/
+```
+
+Each job runs one configuration and one owner type: first `world_a.py`, then `world_b.py` against that world A.
+Both scripts can also be run by hand:
+
+```
+python world_a.py lear1 --suf _w48_grid_E800_N100_lear1 --d0 106 --win 56 --mwh 800 --n 100
+python world_b.py lear1 --suf _w48_grid_E800_N100_lear1 --d0 106 --win 56 --mwh 800 --n 100
+```
+
+| run | days | storage | batteries | owner types |
+|---|---|---|---|---|
+| main (`_w48_main_<type>`) | 1 Oct 2024 – 30 Apr 2025 (212), last 100 evaluated | 800 MWh | 100 | perfect, naive, lear1 (W = 84), lear3 (56/84/112) |
+| grid (`_w48_grid_E<E>_N<N>_<type>`) | from 15 Jan 2025 (106), last 50 evaluated | 48, 192, 384, 800, 1600 MWh | 1, 10, 30, 100, 200 | lear1 (W = 56), perfect |
+
+Perfect-price owners compute w' from LEAR forecasts, exactly like the lear1 owners. They therefore share the lear1 world A,
+which `run_all.py` copies instead of rerunning.
+
+## Structure
 
 ```
 Code/
-├── src/
-│   ├── verify_equivalence.py     # the SOC/CD equivalence proof's LP machinery -- READ-ONLY
-│   ├── verify_price_based.py     # self-schedule, Prop. 5 polyhedron, pi_range -- READ-ONLY
-│   ├── numerical_check.py        # KKT/equivalence regression check -- READ-ONLY
-│   ├── computational_burden.py   # solve-time benchmarking -- READ-ONLY
-│   └── experiments/              # NEW: all forecast-error experiment logic
-│       ├── config.py        settings dataclasses + stage 0/1/2 grids
-│       ├── cases.py         day_case() -- see "Known gaps" below
-│       ├── benchmark.py     solve Baldick once: lam_star, schedules, SW_star, SW_noESS, V
-│       ├── forecasts.py     AR(1) common/specific error model
-│       ├── bids.py          B_star, B_star_p, B_fcst, B_priv + the quantity rule
-│       ├── market.py        day-ahead clearing of the current design (multi-block)
-│       ├── realtime.py      SOC-feasible repair + generator redispatch
-│       ├── welfare.py       realised welfare, ESS profit
-│       ├── metrics.py       dSW, decomposition, sigma*, summary stats
-│       └── runner.py        the experiment loop: one CSV row per draw, resume-safe
-├── scripts/
-│   └── run_stage0_gate.py
-├── tests/
-│   ├── test_forecasts.py
-│   ├── test_bids.py
-│   └── test_market_realtime.py
-├── notebooks/
-│   ├── verify_equivalence.ipynb     # the equivalence proof, numerically checked
-│   └── stage0_experiments.ipynb     # stage 0: procedure + results, start here
-└── results/stage0/                  # one CSV per setting + meta.json (git-ignored)
+├── m2/                      library
+│   ├── __init__.py          constants: T, DT, VOLL = 1000, PSI = 10, ERR = 0.02, DELTA = 0.01
+│   ├── system.py            data, thermal supply curve (210 MW, 35–65 EUR/MWh, 100 blocks), batteries, one case per day
+│   ├── soc_design.py        world A: the ISO's SOC linear programme; prices without storage
+│   ├── owner.py             each battery: 48-hour plan, end value w' (mid rule), hourly bids (pre-limit vertex)
+│   ├── lear.py              LEAR forecasts: today, and directly tomorrow
+│   ├── hourly_market.py     world B: hourly clearing, real-time repair and redispatch, welfare, battery profit
+│   └── experiment.py        command-line options, the system of one run, owner types, individual forecast error
+├── world_a.py               one run of world A (days chained)  -> results/dk1_bench<suf>.pkl
+├── world_b.py               one run of world B (days chained)  -> results/dk1_<type><suf>.pkl
+├── run_all.py               all runs in parallel, and the summary table
+├── figures/                 one script per group of report figures (see below); output in figures/out/
+├── timing/                  computation times (Section 7.5)
+├── tests/test_reproduce.py  rerun and compare with stored results
+├── notebooks/m2_experiments.ipynb   the whole study in one notebook: data, one day in both worlds (checked against the
+│                            stored runs), all runs, results, every report figure, computation times
+└── requirements.txt
 ```
 
-## Solver
+### Result files (`results/`, not in git)
 
-`experiments.md` asks for SciPy/HiGHS, no Gurobi. `Code/.venv` can't import `scipy`
-(Windows Application Control blocks its compiled extensions -- confirmed, not just
-slow), but the `DTU_SYS` conda environment already has a working `scipy`/HiGHS plus
-pandas/matplotlib/jupyter, so every script, test and notebook here runs under that
-interpreter:
+- `dk1_bench<suf>.pkl` contains `info` (dates, thermal blocks) and `bench`, a list with one dict per day: `lam` (λ*),
+  `SW`, `V`, `SWno`, `p`, `g`, `s` (battery schedules), `shed`, `lam0` (prices without storage), `s0` (start energy), and
+  `w48` (the w' sent).
+- `dk1_<type><suf>.pkl` contains `H`, a dict of lists with one entry per day: `lam` (cleared price), `SW`, `dSW` (loss),
+  `V`, `shed`, `und`, `prof` (profit per battery), `fc` (forecasts by type), `G0`/`P0` (offered discharge and charge) and
+  `GC`/`PC` (cleared), `spill`, `s0`, `sT`, `comp` (welfare components) and `w48`. It also stores `TYPES` (LEAR window of
+  each battery) and `info`.
+- Caches written by the figure scripts: `offer_prices.pkl` and `lear_selection.pkl`.
 
-```
-"C:\Users\<you>\anaconda3\envs\DTU_SYS\python.exe" -m pytest tests/
-"C:\Users\<you>\anaconda3\envs\DTU_SYS\python.exe" scripts/run_stage0_gate.py
-```
+### Figures
 
-## Known gaps -- read before trusting a published-looking number
+| script | report figures |
+|---|---|
+| `fig_system.py` | 1 `data_series`, 2 `thermal_supply`, 2a `reference_vs_dk1_day`, 2c `dk1_period_supply`, 3f `lear_split` |
+| `fig_lear.py` | 3a–3e `lear_inputs`, `lear_transform_cv`, `lear_coefficients`, `lear_forecast_week`, `lear_selection` |
+| `fig_main.py` | 4 `dk1_loss_chain_cont`, 4b `chain_hoarding`, 4c `w48_values` |
+| `fig_coordination.py` | 5 `coordination_problem_w48`, 6 `battery_profiles_w48` |
+| `fig_grid.py` | 7 `grid3d_storage_granularity_chain`, 8/8b/9b `grid_*_chain`, 9 `grid3d_profits_chain`, 10 `grid_loss_split_chain`, 9c `profit_hist_N100_chain` |
+| `fig_offers.py` | 11a–11e `battery_offers_E<E>` |
+| `offers.py` | the panels of Figs 6 and 11, and the offer prices (rebuilt exactly from the runs) |
 
-`pilot/pilot2.py` and `pilot/multi_ess.py` -- the reference implementation
-`experiments.md` treats as existing (it defines the actual pilot `day_case()` and
-produced the published stage-0 target numbers: 11.1% of V = \$875, V = \$7,866.6/day,
-the `B_priv` figures at 74.5/175.4/579.0%, 793.6 MWh undeliverable) -- **are not present
-in this repository**, confirmed by search. Resolved with the user directly: `day_case()`
-reuses `verify_equivalence.baldick_case` (Baldick 2026 Sec. 4.7's own validated
-single-bus system) instead, and stage 0 checks the gate's *structural* properties
-(`B_star` gives dSW≈0, no simultaneous charge/discharge, dSW never negative, the
-forecast model's own sampling statistics) rather than matching those specific numbers.
-`fleet_case()` (stage 2) raises `NotImplementedError` for the same reason -- it needs
-`pilot/multi_ess.py`'s heterogeneous-ESS data, which isn't present either.
-
-## Status / what's validated
-
-Run `pytest tests/` under `DTU_SYS` (19 tests, all passing):
-
-- `B_star` reproduces Baldick's own dispatch exactly through the full pipeline (bid
-  construction -> day-ahead clearing -> real-time repair -> welfare) and gives
-  `dSW = 0` to floating-point precision -- the stage-0 gate's hardest requirement.
-- `dSW >= -1e-6` for every family/setting tested (no design beats its own benchmark).
-- No simultaneous charge and discharge, any family.
-- `B_fcst` at zero forecast error reproduces `B_star_p` exactly (the `k=0`
-  perfect-information regression test).
-- The forecast model's sampling statistics (unit variance, lag-1 autocorrelation
-  `~rho`, cross-ESS correlation `~omega`) match specification under large samples, and
-  the forecast never falls below `ErrorModel.price_floor` (default 0 $/MWh).
-- The self-schedule's throughput tie-breaker (`BidRule.tie_break_reward`) only chooses among
-  plans that are optimal for the true profit, and at `lambda*` it picks a more active plan
-  than the LP solver's own vertex.
-- Per-draw seeds are stable across sessions and shared by every setting (common random numbers),
-  and `metrics.paired_difference` refuses to compare settings whose draws used different seeds.
-
-Run `python scripts/run_stage0_gate.py` for the full stage-0 run (16 settings, 1,506
-draws, a few seconds); see `notebooks/stage0_experiments.ipynb` for the same thing with
-every step shown and discussed.
-
-## Known findings (not bugs -- see the notebook for the full derivation of each)
-
-1. **`day_case`'s storage value `V` is reliability-dominated.** Without the battery,
-   hour 5 has a genuine 75 MW supply shortfall (thermal 100 MW cap + 25 MW renewable vs.
-   200 MW demand), shed at VOLL. `V = SW_star - SW_noESS` is therefore large and mostly
-   reflects avoided shedding, not pure price arbitrage -- worth a second, non-reliability-
-   constrained case before generalising any `dSW_pct` figure.
-2. **`B_priv` at `psi=0` gives exactly `dSW=0`**, despite 1,051 MWh of real-time
-   correction. Both the repaired and the benchmark schedule are forced through the same
-   binding SOC bound (`s=800=s_max` at hour 4); with no self-discharge (`gamma=1`),
-   terminal SOC and total degradation cost depend only on aggregate charge/discharge,
-   not timing -- so once both are pinned to the same bound they land on the same totals.
-   A system with real capacity scarcity at the hours a bad bid shifts dispatch to would
-   show a genuine `psi=0` loss; this result is specific to this tightly-bound toy case.
-3. **Negative price forecasts caused the heavy-tailed, flat stage-0 result; the price floor
-   removes it.** Without a floor, about 1 draw in 5 shed 75 MW at VOLL at every `sigma` (mean
-   loss 25-32% of `V`, flat in `sigma`): in the zero-price intervals (lambda* = 0, curtailed
-   renewables) a negative forecast made the battery's charge bid negative, so it bought nothing
-   and reached the 16-20h shortfall empty. With `lambda_hat >= 0` (`ErrorModel.price_floor = 0`,
-   now the default) load shedding becomes rare (none in the current stage-0 run); the mean loss is
-   5.8, 5.8, 6.2, 7.1 and 7.9% of `V` at `sigma` = 1, 2, 5, 10, 20 \$/MWh, and the draw-by-draw
-   (paired) comparison resolves every step from `sigma` = 2 upwards. Losses still take a few discrete values because of near-ties in this small case:
-   perturbing block marginal costs (`experiments.md` section 7) or a larger stage-1 system is still
-   advised. Why the error values are what they are: `docs/model_structure.pdf`, Section 6.
-4. **At `lambda*` the battery is indifferent between many plans; the throughput tie-breaker picks
-   the most active one.** The self-schedule objective carries `-kappa*dT*sum(p+g)` with
-   `kappa = BidRule.tie_break_reward = 1e-3` $/MWh, reduced until the plan is still optimal for the
-   true profit; it never enters welfare (`bids.self_schedule`, `docs/model_structure.pdf` M3). The
-   zero-error loss (`B_star_p`) drops from 6.32% to 1.30% of `V`. It changed the plan in 0 of the
-   750 forecast draws, so `sigma >= 1` results are unaffected: a forecast error breaks the ties by
-   itself, and the jump from 1.3% (`sigma` = 0) to about 6% (`sigma` = 1) is the cost of
-   near-indifference. The remaining 1.30% is a timing tie (which free interval to charge in) that
-   throughput cannot break.
-
-5. **Common random numbers.** `RunSettings.seed` is `SeedSequence(base_seed, draw)` (it was
-   `hash((base_seed, setting_id, draw))`, which changed every session and gave every setting its
-   own error shapes). Draw `d` now has the same error shape in every setting, so settings are
-   compared draw by draw (`metrics.paired_difference`): paired confidence intervals are 2.5-3x
-   narrower, and in 99 of 150 stage-0 draws the loss is the same at every `sigma` -- the error's
-   shape, not its size, decides the battery's plan.
-
-`results/stage0/` is the current run (floor 0, tie-breaker on, common random numbers; the
-notebook reproduces it in any session); the earlier run (no floor, no tie-breaker) is kept in
-`results/stage0_pre_tiebreak/`.
-
-## Next step
-
-Per `experiments.md` section 7: stage 1 (the 324-setting grid) only runs after this
-gate is reviewed and a smoke test (2 settings x 5 draws, timed) is confirmed -- not
-automatically. `config.py` already defines the full stage-1/2 grids.
+Figure 2b (`model_infographic`) is a TikZ drawing in the report sources.
