@@ -1,6 +1,9 @@
 """Settings shared by world_a.py and world_b.py: the system of one configuration and the owners' forecast types."""
 import argparse
-import numpy as np, pandas as pd
+
+import numpy as np
+import pandas as pd
+
 from .system import all_cases
 from .lear import Lear
 from . import T, ERR
@@ -22,6 +25,8 @@ def arguments(doc):
 
 
 class Experiment:
+    """The system of one run (all days, the days simulated from d0), the LEAR model and each battery's owner type."""
+
     def __init__(self, a):
         self.mode, self.win, self.d0 = a.mode, a.win, a.d0
         self.cases_all, self.info_all = all_cases(n_ess=a.n, total_mwh=a.mwh)
@@ -29,11 +34,18 @@ class Experiment:
         self.dates = self.info_all["dates"][a.d0:]
         self.ndays = a.ndays or len(self.cases)
         self.N = len(self.cases[0]["ess"])
+
+        # LEAR inputs known in advance: demand, renewables and weekday of the simulated days
         self.lear = Lear(np.array([c["D"][0] for c in self.cases]), np.array([c["gens"][0]["blocks"][0][1] for c in self.cases]),
                          np.array(list(pd.to_datetime(self.dates).dayofweek)))
-        if a.mode == "lear1": self.types = np.full(self.N, a.win)          # LEAR window of each battery
-        elif a.mode == "lear3": self.types = np.array([56, 84, 112])[np.arange(self.N) % 3]
-        else: self.types = np.zeros(self.N, int)
+
+        # LEAR window of each battery (0 = no LEAR: naive or perfect owners)
+        if a.mode == "lear1":
+            self.types = np.full(self.N, a.win)
+        elif a.mode == "lear3":
+            self.types = np.array([56, 84, 112])[np.arange(self.N) % 3]
+        else:
+            self.types = np.zeros(self.N, int)
         self.windows = sorted(set(self.types.tolist()) - {0})
 
 

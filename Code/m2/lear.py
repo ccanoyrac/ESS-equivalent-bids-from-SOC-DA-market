@@ -7,20 +7,26 @@ forecast_next is the direct forecast of day d+1 made on day d: the same model tr
 (inputs: prices of d-1, d-2, d-6, min/max of d-1, demand / renewables / weekday of d+1).
 """
 import warnings
+
 import numpy as np
 from sklearn.linear_model import LassoCV
 from sklearn.preprocessing import StandardScaler
 from sklearn.exceptions import ConvergenceWarning
+
 from . import T, VOLL
+
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 
 def _fit_hour(X, y, xq):
+    """LASSO of one delivery hour (penalty chosen by 5-fold CV); prediction at the inputs xq."""
     m = LassoCV(cv=5, alphas=20, max_iter=3000, random_state=0).fit(X, y)
     return float(m.predict(xq[None, :])[0])
 
 
 class Lear:
+    """Forecasts on a price history P that grows day by day (world A's or world B's own prices)."""
+
     def __init__(self, demand, renewables, weekday):
         """demand, renewables: (days x 24) of the simulated period; weekday: (days,) 0 = Monday."""
         self.DEM, self.REN, self.DOW = demand, renewables, weekday
@@ -35,23 +41,35 @@ class Lear:
                                self.DEM[n], self.REN[n], np.eye(7)[self.DOW[n]]])
 
     def _fit_predict(self, P, d, W, days, feats, target):
+        """Fit the 24 hourly models on the training days and predict day d (feats builds the inputs of a day)."""
+        # scale with the median and MAD of the training window, then asinh: spikes are compressed
         lo = max(7, d - W)
         hist = P[max(0, lo - 7):d]
-        med = np.median(hist); mad = max(np.median(np.abs(hist - med)), 1.0)
+        med = np.median(hist)
+        mad = max(np.median(np.abs(hist - med)), 1.0)
         Pt = np.arcsinh((P - med) / mad)
-        X = np.array([feats(Pt, j) for j in days]); xq = feats(Pt, d)
-        sc = StandardScaler().fit(X); Xs = sc.transform(X); xqs = sc.transform(xq[None, :])[0]
+
+        # inputs of the training days and of the day to forecast, standardised
+        X = np.array([feats(Pt, j) for j in days])
+        xq = feats(Pt, d)
+        sc = StandardScaler().fit(X)
+        Xs = sc.transform(X)
+        xqs = sc.transform(xq[None, :])[0]
+
+        # one model per hour, then back to EUR/MWh
         y = np.array([_fit_hour(Xs, Pt[target, h], xqs) for h in range(T)])
         return np.clip(np.sinh(y) * mad + med, 0.0, VOLL)
 
     def forecast(self, P, d, W):
         """Today's prices (day d) from the history P[:d], window W days."""
         days = list(range(max(7, d - W), d))
-        if len(days) < 14: return P[d - 1].copy()
+        if len(days) < 14:
+            return P[d - 1].copy()
         return self._fit_predict(P, d, W, days, self._x, days)
 
     def forecast_next(self, P, d, W):
         """Tomorrow's prices (day d+1), made on day d from P[:d]."""
         days = list(range(max(7, d - W), d - 1))
-        if len(days) < 14: return P[d - 1].copy()
+        if len(days) < 14:
+            return P[d - 1].copy()
         return self._fit_predict(P, d, W, days, self._x_next, [j + 1 for j in days])

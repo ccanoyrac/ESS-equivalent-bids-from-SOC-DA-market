@@ -67,6 +67,8 @@ Code/
 ├── figures/                 one script per group of report figures (see below); output in figures/out/
 ├── timing/                  computation times (Section 7.5)
 ├── tests/test_reproduce.py  rerun and compare with stored results
+├── notebooks/m2_experiments.ipynb   the whole study in one notebook: data, one day in both worlds (checked against the
+│                            stored runs), all runs, results, every report figure, computation times
 └── requirements.txt
 ```
 
