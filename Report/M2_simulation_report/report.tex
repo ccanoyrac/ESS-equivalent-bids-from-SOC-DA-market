@@ -1,0 +1,519 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm,bottom=2.15cm]{geometry}
+\usepackage[compact]{titlesec}
+\usepackage{enumitem}
+\setlist{topsep=3pt,partopsep=0pt,itemsep=4.45pt,parsep=2pt}
+\titlespacing*{\section}{0pt}{2.3ex plus .5ex minus .2ex}{1.0ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.6ex plus .4ex minus .2ex}{0.6ex plus .2ex}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage[labelformat=empty,labelsep=none,justification=justified,singlelinecheck=false,skip=6pt]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{fig/}}
+\newcommand{\figcap}[2]{\caption{\small Figure #1. #2}}
+\newlength{\figabove}\setlength{\figabove}{11pt}
+\newlength{\figbelow}\setlength{\figbelow}{-0.5pt}
+\newcommand{\fig}[4][0.98\textwidth]{\par\vspace{\figabove}\noindent\makebox[\textwidth]{\includegraphics[width=#1]{#2}}\par\vspace{\figbelow}\noindent{\small Figure #3. #4}\par\vspace{5.6pt}}
+\newcommand{\EUR}{EUR}
+
+\begin{document}
+
+%% ------------------------------------------------------------------ title
+\begin{center}
+\vspace*{-12.1pt}
+{\LARGE\bfseries Battery bidding without an ISO\par}
+\vspace{\dimexpr0.6em-1.9pt}
+{\large Simulation of 100 learning batteries in a Nord Pool-style day-ahead market (DK1 data)\\
+and comparison with the SOC design\par}
+\vspace{\dimexpr1.2em+3.3pt}
+{\large Carlos Canoyra\par}
+\vspace{\dimexpr0.8em+1.8pt}
+{\large 27 November 2026\par}
+\end{center}
+\vspace{-3.9pt}
+
+\noindent\begin{center}\fbox{\begin{minipage}{0.9396\textwidth}
+\textbf{Main results.}
+\begin{enumerate}[leftmargin=*]
+\item Days are \textbf{chained} and every battery sets its \textbf{own end value} $w'$ each day from a 48-hour plan with its forecasts; it sends $w'$ to the ISO in the SOC design of [1] and uses it for its hourly bids in the existing format. In a realistic setting (real DK1 days, LEAR price forecasts) the existing format loses \textbf{62--73\,\% of the value of storage} against the SOC design (100 evaluation days, 100 batteries, 800 MWh; 2.7--3.1 k EUR/day).
+\item \textbf{Perfect prices are not enough.} Even with the exact prices of today the loss is still \textbf{21\,\%}. The optimal prices are flat across many hours, so a price-taking battery is indifferent between them and batteries pile into the same hours: the price supports the optimal dispatch but does not select it.
+\item \textbf{With forecasts, the batteries end up stuck full.} Owners bidding with LEAR start the day 55--65\,\% full (the ISO: about 13\,\%). They offer to discharge almost their whole capacity every day, but they all offer in the same forecast peak hours and only a small part clears. This does not come from the end value: the owners send almost the same $w'$ in both designs.
+\item \textbf{More storage, larger loss.} With 10 or more batteries the loss grows from 40--42\,\% of $V$ (1\,\% of daily generation) to 68--78\,\% (17--33\,\%), i.e.\ from 0.3 to 3--4 k EUR/day; with perfect prices it stays at 23--43\,\% (21--30\,\% with 30 or more batteries). The cost of forecast errors grows with storage (15--18 points at 1\,\%, 35--52 points at 33\,\%), the cost of coordination does not. A single battery is the worst case.
+\item \textbf{Everybody loses.} With LEAR the batteries earn 10--63\,\% of their ISO profit, and from 384 MWh on the rest of the system loses even more (1.1--2.8 k EUR/day).
+\end{enumerate}
+\end{minipage}}\end{center}
+
+\tableofcontents
+\newpage
+
+%% ------------------------------------------------------------------ 1
+\section{Question and approach}
+The thesis compares two ways of bringing batteries into the day-ahead market:
+\begin{itemize}
+\item \textbf{SOC design (ISO)}, proposed in [1]. Batteries send their technical data and a value of stored energy; the market operator (ISO) schedules their state of charge (SOC) together with all other units. It reaches the highest social welfare (SW) the model allows. It is the \emph{benchmark}.
+\item \textbf{Existing format (owners).} Each owner forecasts prices, plans its own schedule and submits simple hourly price--quantity bids, as in Nord Pool today. The market clears each hour from those bids.
+\end{itemize}
+With the exact optimal prices, the equivalent hourly bids reproduce the SOC outcome (proved earlier). M1 (t\^atonnement) showed that price-taking batteries can reach that outcome through price adjustments. This report answers the practical question: \textbf{in a realistic day-ahead market, where owners must forecast and learn prices day by day, how much welfare does the existing format lose against the SOC design, and why?}\\
+The approach is a day-by-day simulation (M2): every day the owners forecast, bid, the market clears, and the cleared prices become the history from which they forecast the next day. Every modelling choice was fixed with Nord Pool practice or the literature in mind, not to make the model converge.
+
+%% ------------------------------------------------------------------ 2
+\section{Market model}
+\subsection{Day-ahead market}
+\begin{itemize}
+\item One bidding zone, hourly resolution ($T=24$), uniform marginal price (pay-as-clear), as in the SDAC with 60-min products.
+\item Demand is inelastic. Supply: renewables at 0 EUR/MWh, a thermal supply curve (Section~\ref{sec:data}), and unserved load at the value of lost load VOLL $=1000$ EUR/MWh, which is also the price cap. (The VOLL of the reference example [1] is kept instead of the SDAC cap of 4000 EUR/MWh, to stay comparable with it.)
+\item Batteries submit, for every hour, a charge bid (price $u_t$, quantity $p_t$) and a discharge offer (price $c_t$, quantity $g_t$).
+\end{itemize}
+
+\subsection{Real time}
+A battery may be scheduled in a way it cannot follow, because the hourly market does not see its state of charge (e.g.\ a discharge is cleared but the charge before it is not). In real time such schedules are repaired: the battery delivers what its SOC allows, the deviation is covered by redispatching thermal units at a premium $\psi=10$ EUR/MWh, and load is shed at VOLL if nothing else is available. Demand and renewables are known perfectly (no other imbalances).
+
+\subsection{Welfare and how the loss is measured}
+\label{sec:welfare}
+Realised social welfare of a day:
+
+\vspace{11pt}
+\noindent$SW = -\bigl(\text{thermal cost} + \text{redispatch premium} + \text{VOLL}\cdot\text{shed} + \text{battery wear}\bigr) + \sum_e \bar w_e\,(s_{e,T}-s_{e,0}),$
+
+\vspace{11pt}
+\noindent where $s_{e,0}$ and $s_{e,T}$ are the energy in battery $e$ at the start and at the end of the day. \textbf{Days are chained}: each day starts with the energy left the day before (the ISO with its own, each owner with what it really kept after clearing and redispatch). Every battery has a constant accounting value $\bar w_e\in[35,45]$ EUR/MWh; it is also the end value on the last simulated day, when tomorrow is unknown. Because the day's welfare counts the change $\bar w_e(s_{e,T}-s_{e,0})$, the sum over the period counts only real costs plus the value of the energy left on the very last day, so $\bar w_e$ does not decide the result (Section~\ref{sec:chain}). The end value each battery \emph{acts} on, $w'_{e,d}$, changes every day and is chosen by the battery (Section~\ref{sec:decide}); it drives decisions only, never the accounting. The \textbf{welfare loss} of the existing format is $SW_{\text{ISO}}-SW_{\text{owners}}$. It is reported in EUR/day and as a share of the \textbf{value of storage} $V=SW_{\text{ISO}}-SW_{\text{no storage}}$, summed over the evaluation days (a ratio of sums, so that days with tiny $V$ do not dominate).
+
+\subsection{Benchmark}
+For every day the SOC design is solved as one linear programme with all batteries, starting from the energy the ISO left the day before, and valuing the energy each battery holds at the end of the day at the $w'_{e,d}$ that battery sent (as an ISO clearing one day at a time would). This gives the optimal prices $\lambda^\star_t$, $SW_{\text{ISO}}$ and $V$. Because the $w'$ depend on the owners' forecasts, each owner type has its own SOC benchmark (``world A''), and its loss is always measured against it. Owners with perfect prices compute $w'$ exactly like the LEAR owners (Section~\ref{sec:perfect}), so these two types share the same world A.
+
+%% ------------------------------------------------------------------ 3
+\section{Data and test system}
+\label{sec:data}
+\subsection{Data}
+Hourly gross consumption, onshore and offshore wind and solar production of DK1, 1 October 2024 -- 30 April 2025 (212 days), from Energinet's Energi Data Service (dataset \emph{Production and Consumption -- Settlement}). Days with 23 or 25 hours (daylight saving) are mapped to 24 hourly values.
+
+\fig{fig1_data}{1}{Top: the hourly series used, after scaling. Bottom: daily means and how the days are used in the two sets of runs (Section~\ref{sec:periods}).}
+
+\subsection{Scaling to the size of the reference example}
+\begin{itemize}
+\item \textbf{One factor for the whole period}, $k=200/\overline{D}=0.066$, applied to demand and to renewables. Mean demand becomes 200 MW (the mean of the reference example [1]), the renewable share of DK1 is kept (65\,\% of demand), and the real day-to-day variation is kept.
+\item \textbf{Thermal fleet.} A linear supply curve from 35 to 65 EUR/MWh (mean 50), approximated with 100 blocks, and capacity $K=210$ MW, the smallest capacity with which the SOC optimum sheds no load on any day, as in the reference example, where storage removes all shedding. The thermal costs are the same every day (no fuel-price variation), as in the reference example.
+\item \textbf{Storage.} The 800 MWh of the reference example are 1/6 of its daily demand energy (4800 MWh); with mean demand 200 MW this gives again 800 MWh. The capacity is split into $N$ equal batteries of 2 hours (power $=$ energy/2). Batteries differ in efficiencies $\alpha\in[0.86,0.94]$, $\beta\in[1.00,1.06]$, accounting value $\bar w\in[35,45]$ EUR/MWh (used to count stored energy in the welfare and as the end value on the last simulated day only; on every other day each battery computes its own end value $w'$ from its forecasts, Section~\ref{sec:decide}) and wear cost $\in[0.5,5]$ EUR/MWh (random draws, fixed seed).
+\end{itemize}
+
+\fig{fig2_thermal}{2}{(a) Thermal supply curve used in all runs: $K=210$ MW split into 100 blocks of 2.1 MW with marginal costs from 35.15 to 64.85 EUR/MWh in steps of 0.3 EUR/MWh (the midpoints of a linear curve from 35 to 65 EUR/MWh; capacity-weighted mean 50 EUR/MWh), the same every day. The colours are the ones used for the thermal capacity in Figures 2a, 2c, 6 and 11. (b) The 5088 hours of the data sorted by net load. In 56 hours (red, largest net load 235 MW) renewables plus all thermal fall short; there the batteries must discharge or load is shed at VOLL. The SOC optimum covers all of them. In 1121 hours (22\,\%, green) renewables alone exceed demand.}
+
+\fig{fig2a_reference}{2a}{The day of the reference example [1] and the scaled DK1 day on which the SOC optimum discharges most (28 November 2024), on the same scale. The thermal capacity is stacked on top of the renewables and coloured by its marginal cost: in DK1 every extra MWh of thermal is more expensive (35 to 65 EUR/MWh), in the reference example all thermal costs 50 EUR/MWh.}
+
+The two systems share the size (mean demand 200 MW), the mean thermal cost and the storage capacity, but their days look very different. The reference day is built from six 4-hour blocks with a large solar-like surplus at midday and a 4-hour evening block in which renewables plus thermal cannot cover demand: storage must fill that gap every day. A DK1 day changes hour by hour and is dominated by wind. On the day shown, wind fades through the afternoon and the evening net load comes close to the thermal capacity ($K=210$ MW): the SOC optimum charges 462 MWh in the windy morning and discharges 403 MWh in the evening, the closest DK1 analogue to its evening block. On most days, however, the DK1 system is covered without storage, and storage earns from shifting energy along the thermal supply curve rather than from avoiding shortage. Figure 2c shows the same picture as Figure 2a for the whole data period. After scaling, mean demand is 200 MW and mean renewable production 130 MW (65\,\%). Renewables alone cover demand in 22\,\% of the hours; renewables plus the full thermal capacity fall short in only 56 hours (1\,\%), with a largest net load of 235 MW. The system changes from windy days, when thermal is barely needed, to calm days, when demand climbs into the expensive part of the thermal curve.
+
+\fig{fig2c_scaled}{2c}{Scaled DK1 demand and renewables, 1 October 2024 -- 30 April 2025, with the thermal capacity ($K=210$ MW) stacked on top of the renewables and coloured by marginal cost. Top: all 5088 hours. Bottom: the week of 25 November -- 1 December 2024. The 56 shortfall hours are too short to be visible at this scale.}
+
+%% ------------------------------------------------------------------ 4
+\section{How a battery decides: forecast, 48-hour plan, end value}
+\label{sec:decide}
+Figure 2b summarises the model and the experiments. Every day, every battery goes through the same three steps (centre): it forecasts the prices of today and tomorrow, plans the next 48 hours as a price taker, and derives from that plan the value $w'$ of the energy it holds at midnight. The steps run once in each of two worlds that evolve separately, each with its own price history and battery energy: in \textbf{world A} (SOC design, left) the battery sends its data and $w'$ to the ISO; in \textbf{world B} (existing hourly market, right) it turns its plan into hourly bids. The two worlds are compared with the same accounting (bottom). The rest of this section describes the three steps in detail.
+
+\fig[\textwidth]{model_infographic}{2b}{Model and experiments. Centre: the daily steps of each battery. Left: world A, the SOC design of [1]. Right: world B, the existing hourly market. Dashed: each world's prices and battery energy feed the next day. Bottom: welfare comparison; which prices each owner type uses in each world (blue: world A's optimal prices $\lambda^\star$; red: world B's cleared prices), and the experiments run.}
+
+\subsection{Step 1: forecast today and tomorrow}
+Each battery forecasts the 24 prices of today and of tomorrow from the price history of its world (Section~\ref{sec:forecasts}): today with LEAR, tomorrow with a direct LEAR model for day $d+1$ that only uses inputs known when bidding for day $d$. Persistence owners use yesterday's prices for both days. Owners with perfect prices compute their end value from the same LEAR forecasts as the LEAR owners; they use today's optimal prices only for their hourly bids in world B (Section~\ref{sec:perfect}).
+
+\subsection{Step 2: a 48-hour plan as a price taker}
+The battery solves its own optimal schedule over today and tomorrow at its forecast prices $\hat\lambda_{e,1..48}$:
+\begin{align*}
+&\min_{p,g,s}\ \sum_{t=1}^{48}\bigl[(\epsilon_e+\hat\lambda_{e,t})\,p_t+(\zeta_e-\hat\lambda_{e,t})\,g_t\bigr]\\
+&\text{s.t.}\quad s_t=\gamma_e s_{t-1}+\alpha_e p_t-\beta_e g_t,\quad 0\le p_t\le\bar p_e,\quad 0\le g_t\le\bar g_e,\quad s_{\min,e}\le s_t\le s_{\max,e},
+\end{align*}
+starting from the energy $s^X_{e,0}$ it really holds in its world. Energy left at hour 48 is worth nothing: putting an end value there would require a 72-hour plan, and so on. This choice hardly matters: with end value 0, $\bar w_e/2$ or $\bar w_e$ at hour 48, $w'$ differs by 0.1 EUR/MWh on average (100 battery-days).
+
+\subsection{Step 3: the end value of today}
+Let $C(s)$ be the cost of tomorrow's part of the plan when today ends with energy $s$, and $s^*_{24}$ the planned energy at midnight. With $\delta=1\,\%$ of $s_{\max,e}$,
+\[
+w^+=\frac{C(s^*_{24})-C(s^*_{24}+\delta)}{\delta},\qquad
+w^-=\frac{C(s^*_{24}-\delta)-C(s^*_{24})}{\delta},\qquad
+w'_{e,d}=\tfrac12\,(w^++w^-).
+\]
+Any value in $[w^+,w^-]$ keeps the 48-hour plan optimal for today; the middle is unique and does not depend on the solver. On the last simulated day tomorrow is unknown and $w'=\bar w_e$.
+
+\subsection{What the battery sends}
+\begin{itemize}
+\item \textbf{World A (SOC design).} The battery sends its technical data and $w'_{e,d}$; the ISO solves one linear programme for the whole day with all batteries and generators.
+\item \textbf{World B (hourly market).} The battery turns the first 24 hours of its plan, rebuilt with $w'_{e,d}$ as end value, into hourly bids with the equivalent-bid formulas $u_t=\alpha(\pi_t-\bar\nu_t)-\epsilon$ and $c_t=\zeta+\beta(\pi_t+\underline{\nu}_t)$, where $\pi_t$ and $\bar\nu_t,\underline{\nu}_t$ are the multipliers of its own plan. Only the planned quantity is offered, priced 0.01 EUR/MWh better than the bid price so that it clears if the price is as forecast (opportunity-cost bidding, the logic behind CAISO's default bids for storage).
+\end{itemize}
+\textbf{Individual error.} Each battery's forecast gets an independent multiplicative error of $\pm2\,\%$ (uniform), plus a $10^{-4}$ perturbation that breaks exact ties, so that batteries using the same model are not identical.\\
+\textbf{Numerical note.} The multiplier polyhedron used for the bids could be infeasible by about $10^{-6}$ because the plan comes from a solver with finite accuracy. The function computing the price ranges widens the equalities by a small tolerance ($10^{-5}$ relative) only when the exact polyhedron is infeasible; larger inconsistencies still raise an error (with a regression test).
+
+%% ------------------------------------------------------------------ 5
+\section{Price forecasts and data split}
+\label{sec:forecasts}
+\subsection{Forecast models}
+\begin{itemize}
+\item \textbf{Persistence}: today and tomorrow $=$ yesterday's cleared prices.
+\item \textbf{Perfect prices}: the end value $w'$ comes from LEAR forecasts, as for the LEAR owners, and stays fixed; today's hourly bids are built from today's optimal prices $\lambda^\star_d$ of the SOC design (plus the $\pm2\,\%$ individual error). This removes today's forecast error from the bids: what is still lost is due to coordination, not to forecasts (Section~\ref{sec:perfect}).
+\item \textbf{LEAR} (LASSO-estimated autoregressive model; Lago, Marcjasz, De Schutter and Weron, 2021 [2]), the standard benchmark for day-ahead price forecasting, slightly simplified. It is explained in Section~\ref{sec:lear}.
+\end{itemize}
+
+\subsection{The LEAR model}
+\label{sec:lear}
+\textbf{Idea.} LEAR is a linear regression that predicts tomorrow's price of each hour from recent prices and from what is known about tomorrow. Two things make it work well with little data: (i) a separate model for each hour, because the price of 3 am and of 7 pm behave differently; (ii) the LASSO penalty, which starts from many candidate inputs and keeps only the few that help, setting all others exactly to zero. ``Autoregressive'' means that past prices are inputs.
+
+\textbf{Inputs.} For forecast day $d$ the input vector $x_d$ has 129 values (Figure 3a): the 24 hourly prices of $d-1$, $d-2$ and $d-7$ (72), the minimum and maximum price of $d-1$ (2), the 24 hourly demands of day $d$ (24), the 24 hourly renewable productions of day $d$ (24) and a dummy for the weekday (7). Demand and renewables of day $d$ are known when the bids are made (here with perfect forecasts); prices of day $d$ are not.
+
+\fig{fig3a_lear_structure}{3a}{Structure of LEAR: the same 129 inputs feed 24 independent regressions, one per delivery hour.}
+
+\textbf{Model.} For each hour $h=0,\dots,23$:
+\[
+\tilde p_{d,h}=\beta_{h,0}+\sum_{i=1}^{129}\beta_{h,i}\,x_{d,i}+\varepsilon_{d,h},\qquad
+\hat\beta_h=\arg\min_{\beta}\sum_{j\in\text{window}}\Bigl(\tilde p_{j,h}-\beta_{h,0}-\sum_i\beta_{h,i}x_{j,i}\Bigr)^2+\lambda_{\text{L}}\sum_i|\beta_{h,i}|.
+\]
+The first term is the ordinary least-squares fit; the second is the LASSO penalty. Because it uses absolute values, increasing $\lambda_{\text{L}}$ pushes coefficients to exactly zero, one after another, so the penalty also selects the inputs. With 84 training days and 129 inputs, plain least squares would fit the training data perfectly and forecast badly; the penalty prevents this.
+
+\textbf{Three preparation steps.}
+\begin{enumerate}
+\item \emph{Price transform} (Figure 3b, left). Prices are first centred and scaled with the median and the median absolute deviation (MAD) of the training window, then passed through asinh: $\tilde p=\operatorname{asinh}\bigl((p-\text{med})/\text{MAD}\bigr)$. Near the median it is almost linear; far from it, it grows only logarithmically. A 1000 EUR/MWh spike becomes 5.3 instead of 99, so a single scarcity hour does not dominate the fit. The forecast is transformed back with $p=\text{med}+\text{MAD}\,\sinh(\tilde p)$ and clipped to $[0,1000]$.
+\item \emph{Standardisation.} Every input is scaled to mean 0 and standard deviation 1 over the training window, so that the penalty treats MW and EUR/MWh inputs alike and coefficients are comparable.
+\item \emph{Choice of $\lambda_{\text{L}}$ by cross-validation} (Figure 3b, right). The training days are split into 5 folds; for 20 candidate values of $\lambda_{\text{L}}$ the model is fitted on 4 folds and tested on the fifth. The value with the lowest average error is kept and the model is refitted on all training days. This is done separately for each hour and each day.
+\end{enumerate}
+
+\fig{fig3b_transform_cv}{3b}{Example: model fitted for 5 March 2025 (main run, $W=84$). Left: the transform. Right: cross-validation error of the hour-19 model against the penalty; too small a penalty overfits, too large a penalty removes everything.}
+
+\textbf{What the model learns.} Figure 3c shows the 24 fitted models for 5 March 2025. Each column is one hour; coloured cells are the inputs kept. On average 19 of the 129 inputs are kept per hour. The clearest pattern is the dark blue diagonal: the price of hour $h$ depends above all, and negatively, on the renewable production of the \emph{same} hour $h$ (more wind, lower price), and positively on the demand of that hour. Past prices enter only weakly. This is expected in this test system: the thermal costs are fixed, so the price is set mainly by the net load of the hour and by what the batteries do, not by fuel prices that persist from day to day, which is what past prices capture in real markets. Figure 3d confirms the pattern over the evaluation period: same-hour renewables and demand are kept most often, past prices only in 8--9\,\% of cases.
+
+\fig{fig3c_coefficients}{3c}{Coefficients of the 24 hourly models for 5 March 2025. Red: higher input, higher price; blue: higher input, lower price; white: removed by LASSO. Numbers on top: inputs kept in each hour.}
+
+\fig{fig3d_selection}{3d}{(a) Share of refits in which each input is kept (20 refits, every fifth day of the evaluation period). (b) The same, averaged by group of inputs.}
+
+\textbf{How good the forecasts are.} Figure 3e compares the LEAR forecast with the cleared price over two weeks. It follows the level and the daily shape well, including the low-price days of early March, where yesterday's price (persistence) is far off. Its errors are in the hours where the cleared price jumps between 0 and the thermal cost, i.e.\ where the batteries' own bids decide the price, and in isolated spikes, which it cannot anticipate. Over the 100 evaluation days of the main run, the mean absolute error is 4.9 EUR/MWh, against 16.1 EUR/MWh for the persistence forecast on the same price history.
+
+\fig{fig3e_forecast}{3e}{27 Feb -- 12 Mar 2025, main LEAR run ($W=84$). Top: grey, the price that cleared in world B, where every battery bids with its LEAR forecast; red, that LEAR forecast; blue, the optimal price $\lambda^\star$ of the SOC design (world A). Prices above 75 EUR/MWh are marked with an arrow. Bottom: forecast error (forecast minus cleared price, clipped at $\pm60$ EUR/MWh) of LEAR (red) and of the persistence forecast, yesterday's cleared price (grey bars); the persistence forecast is shown only as a reference and is not used by the batteries in this run. Numbers: daily MAE of LEAR $|$ persistence. Yellow: 5 March 2025, the day shown in Figures 6 and 11a--11e.}
+
+\textbf{Simplifications compared with [2].} The original uses also the prices of $d-3$ and the demand and renewables of $d-1$ and $d-7$, averages forecasts from several calibration windows, and chooses the penalty with an information criterion (AIC) instead of cross-validation. Here each owner type uses one window, and there are no fuel or CO$_2$ prices (they do not exist in this system).
+
+\subsection{Tomorrow's forecast: direct LEAR for day $d+1$}
+The 48-hour plan needs tomorrow's prices on day $d$, when the prices of day $d$ are not yet known. Instead of feeding today's forecast back into the model (recursive forecast), a second set of 24 LASSO models is trained directly for the day after: the target is the price of day $j+1$ and the inputs are those known on day $j$,
+\[
+x'_d=\bigl[\,p_{d-1},\ p_{d-2},\ p_{d-6},\ \min p_{d-1},\ \max p_{d-1},\ D_{d+1},\ R_{d+1},\ \text{weekday}_{d+1}\bigr]\quad\text{(129 values)},
+\]
+with $p_{d-6}$ the same weekday as $d+1$. Transform, standardisation and cross-validation are as for today's model. In a test on the main LEAR run (evaluation period) the direct model forecasts tomorrow with a mean absolute error of 5.2 EUR/MWh, as good as the recursive model (5.2) and almost as good as today's forecast (5.1); the persistence forecast of tomorrow is off by 19.4 EUR/MWh.
+
+\subsection{Perfect prices: forecasts set the end value, optimal prices set the bids}
+\label{sec:perfect}
+In world A the optimal prices of day $d$ depend on the $w'$ the batteries send. If owners with perfect prices computed $w'$ from those prices, the two would have to be found together (by iteration). Instead, their end value is a forecast like everybody else's and is fixed before the market:
+\begin{enumerate}
+\item \textbf{End value from forecasts.} Each battery computes $w'_{e,d}$ from its 48-hour plan with LEAR (today) and direct LEAR (tomorrow) forecasts, trained on world A's price history, exactly as the LEAR owners. Their world A is therefore the same as the LEAR owners' and the ISO is solved once.
+\item \textbf{Bids from the optimal prices.} In world B each battery computes $w'$ the same way from the energy it holds in world B, keeps it fixed, and plans only today with the optimal prices of world A:
+\[
+\min_{p,g,s}\ \sum_{t=1}^{24}\bigl[(\epsilon_e+\lambda^\star_{d,t})\,p_t+(\zeta_e-\lambda^\star_{d,t})\,g_t\bigr]-w'_{e,d}\,s_{24},
+\]
+with its own $\pm2\,\%$ error on $\lambda^\star_d$. This plan gives its hourly bids.
+\end{enumerate}
+The difference between perfect and LEAR owners is therefore only the knowledge of today's prices: same world A, same end values, different bids.
+
+\subsection{Training, validation and test}
+\fig{fig3f_rolling}{3f}{Rolling scheme of each LEAR model.}
+\begin{itemize}
+\item \textbf{Training}: the last $W$ simulated days before the forecast day ($W=56$, 84 or 112 days, the short calibration windows recommended by Marcjasz, Serafin and Weron, 2018). With fewer than 14 days available the persistence forecast is used.
+\item \textbf{Validation}: 5-fold cross-validation inside the training window, used only to choose the LASSO penalty.
+\item \textbf{Test}: the forecast day itself. The forecast is never compared with anything inside the model; it is tested by the market: bids are built from it, the market clears, and the welfare is compared with the ISO on that day. No information from day $d$ or later enters the forecast.
+\end{itemize}
+\textbf{Important:} the price history used for training is the \emph{simulated} history of cleared prices with batteries, not real DK1 prices. The owners learn the market they themselves create, so the effect of the other batteries on prices is learned from the data.
+
+\subsection{Warm-up and evaluation periods}
+\label{sec:periods}
+\begin{itemize}
+\item \textbf{Main runs (S1--S3, Sections 7.1--7.4)}: all 212 days are simulated. The first 112 days (1 Oct -- 20 Jan) are warm-up, so that even the longest window (112 days) is filled with simulated days; results are computed on the 100 evaluation days (21 Jan -- 30 Apr).
+\item \textbf{Storage $\times$ granularity grid (Section 7.5)}: to keep 25 configurations with two owner types affordable, each run starts empty on 15 Jan, uses one LEAR with $W=56$ (or perfect prices), 56 warm-up days and 50 evaluation days (11 Mar -- 30 Apr). Results inside the grid are comparable with each other, but not directly with the main runs: the evaluation period is different.
+\end{itemize}
+
+%% ------------------------------------------------------------------ 6
+\section{The simulation, step by step}
+\subsection{Before the loop}
+Load the DK1 data, scale it and build one market case per day (demand, renewables, thermal curve, batteries). Each owner type (perfect, persistence, LEAR, three LEAR types) is run in both worlds, first A, then B.
+
+\subsection{Every day $d$, in world $X$ (A or B)}
+\begin{enumerate}
+\item \textbf{Forecast} today and tomorrow from world $X$'s own price history (persistence, perfect or LEAR; Section~\ref{sec:forecasts}).
+\item \textbf{Individual forecasts}: each battery applies its own $\pm2\,\%$ error.
+\item \textbf{48-hour plan and end value}: each battery plans from the energy it holds in world $X$ and computes $w'_{e,d}$ (Section~\ref{sec:decide}), in parallel.
+\item \textbf{Clearing.} World A: the ISO solves the day once with all batteries' data and $w'$. World B: each battery submits hourly bids; uniform-price clearing of every hour; in real time undeliverable schedules are repaired (redispatch at $\psi$, shedding at VOLL).
+\item \textbf{Accounting}: realised welfare with the constant accounting value $\bar w_e$, its components, battery profits, load shed, undeliverable energy, offered and cleared quantities per battery.
+\item \textbf{History}: the day's prices are added to world $X$'s history, and each battery's end-of-day energy becomes its starting energy on day $d+1$.
+\end{enumerate}
+The commands and files are listed in Appendix~\ref{sec:repro}.
+
+%% ------------------------------------------------------------------ 7
+\section{Results}
+\subsection{Main results: S1--S3}
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Run (100 batt., 800 MWh) & Loss & Loss & $V$, own & Forecast & Forecast & Price gap & Energy at start\\
+ & (\% of $V$) & (k EUR/d) & world A & MAE & RMSE & $|\lambda-\lambda^\star|$ & world B (A)\\
+\midrule
+Perfect prices ($\lambda^\star\pm2\,\%$) & 21.0 & 0.9 & 4.3 & 1.2 & 4.9 & 1.2 & 29 (13)\\
+S1 persistence (yesterday) & 86.5 & 3.0 & 3.5 & 18.8 & 68.0 & 6.7 & 37 (28)\\
+S2 one LEAR ($W=84$) & 72.8 & 3.1 & 4.3 & 4.9 & 27.7 & 3.8 & 64 (13)\\
+S3 three LEAR ($W=56/84/112$) & 61.9 & 2.7 & 4.3 & 4.3 & 20.3 & 3.3 & 55 (14)\\
+\bottomrule
+\end{tabular*}
+\par\medskip
+\begin{minipage}{\textwidth}\normalsize{\small
+Evaluation: 21 Jan -- 30 Apr 2025, days chained, every battery with its own $w'$ in both worlds. $V$ in k EUR/day; energy at start in \% of capacity. MAE and RMSE (EUR/MWh): today's forecast against world B's cleared prices (definitions in Section~\ref{sec:coord}). Price gap: world B's prices against world A's. No load is shed in the SOC optimum.}
+\end{minipage}
+\end{table}
+
+\fig{fig4_loss_time}{4}{Welfare loss over time (7-day rolling) and cumulative over the evaluation period. Single days can be far above 100\,\% or below 0: energy moved from one day to the next shows up as a loss on one day and a gain on the other; the cumulative curve is the meaningful one.}
+\begin{itemize}
+\item A good forecast matters: LEAR cuts the loss of the persistence rule by 14--25 points, and three operator types (different forecasts) help further (62\,\% vs 73\,\%).
+\item The RMSE is 4--6 times the MAE in every run: the forecast error is not spread evenly but concentrated in a few hours with very large deviations, mostly the price peaks, which are the hours that matter most for storage. The RMSE also separates the two LEAR runs more clearly than the MAE (27.7 vs 20.3 EUR/MWh against 4.9 vs 4.3), in the same direction as the loss: with three models the large errors do not hit every battery in the same hours.
+\item The loss with perfect prices is 21\,\%; LEAR forecasts within 4--5 EUR/MWh on average (MAE), yet loses 62--73\,\%. Most of the gap is not the size of the forecast error but what the batteries do with it over several days (Section~\ref{sec:chain}).
+\item The persistence owners also hurt the SOC design: their $w'$, computed from yesterday's prices, lower $V$ from 4.3 to 3.5 k EUR/day.
+\end{itemize}
+
+\noindent\textbf{Social welfare.} The same runs in absolute terms, with a global optimum as upper bound: one linear programme over all hours of the simulation at once (all batteries, no end value, so energy can be moved freely across days), which no daily market can beat. $V=\overline{SW}-\overline{SW}^{\text{no}}$ is the value of storage; the gaps are $(V^*-V)/V^*$.
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{World A (SOC)} & \multicolumn{2}{c}{World B (hourly)} & Loss of B & \multicolumn{2}{c}{Gap to $V^*$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){7-8}
+Owner type & $\overline{SW}_A$ & $V_A$ & $\overline{SW}_B$ & $V_B$ & vs.\ own A & A & B\\
+\midrule
+Perfect prices & $-86\,579$ & 4296 & $-87\,482$ & 3393 & 21.0\,\% & 17.1\,\% & 34.5\,\%\\
+S1 persistence & $-87\,368$ & 3507 & $-90\,402$ & 473 & 86.5\,\% & 32.3\,\% & 90.9\,\%\\
+S2 one LEAR ($W=84$) & $-86\,579$ & 4296 & $-89\,707$ & 1168 & 72.8\,\% & 17.1\,\% & 77.5\,\%\\
+S3 three LEAR ($W=56/84/112$) & $-86\,574$ & 4302 & $-89\,235$ & 1640 & 61.9\,\% & 17.0\,\% & 68.4\,\%\\
+\midrule
+Global optimum & \multicolumn{2}{c}{$\overline{SW}^*=-85\,693$, \ $V^*=5182$} & & & & & \\
+No storage & \multicolumn{2}{c}{$\overline{SW}^{\text{no}}=-90\,875$} & & & & & \\
+\bottomrule
+\end{tabular*}
+\par\medskip
+\begin{minipage}{\textwidth}\normalsize{\small
+800 MWh in 100 batteries; mean over the 100 evaluation days, in EUR/day. Loss of B: $(V_A-V_B)/V_A$. Gap to the global optimum: $(V^*-V_A)/V^*$ and $(V^*-V_B)/V^*$. The gap of world B splits into an information part, the gap of its own world A, and a market part, the loss of B times $V_A/V^*$.}
+\end{minipage}
+\end{table}
+
+\subsection{Why chaining the days matters}
+\label{sec:chain}
+A simpler setup treats every day on its own: batteries start empty and the energy left at the end is counted at its end value and then thrown away. Two things were wrong with that:
+\begin{itemize}
+\item \textbf{The value of storage is inflated.} The ISO ends many days with energy charged at zero price in hours of surplus renewables and counted at about 40 EUR/MWh. At 800 MWh this was 85--90\,\% of $V$, at 1600 MWh 97\,\%: value that is never used. Chained, $V$ is 4.3 k EUR/day in the main run.
+\item \textbf{The consequences of a bad day do not carry over.} Chained, they do, and they turn out to be the main effect (Figure 4b).
+\end{itemize}
+
+\fig{fig4b_energy}{4b}{(a) Energy at the start of each day in the main run (ISO: world A of the LEAR and perfect owners): the ISO starts most days nearly empty, the LEAR owners stay 40--90\,\% full. (b) The same in the grid (100 batteries). (c) Discharge per day: LEAR owners offer to discharge about their whole capacity every day, but only 3--35\,\% clears.}
+
+\noindent\textbf{The mechanism.} An owner holding energy plans to sell it in the hours its forecast says are the most expensive. All owners share almost the same forecast, so they all offer in the same few hours; the price in those hours falls below their asks and only a small part clears. The energy stays in the battery, the battery cannot charge the next cheap energy, and the next day starts the same way. With perfect prices the owners also hold more energy than the ISO (29--48\,\% vs 8--23\,\% in the grid), but much less, because the exact prices tell them which hours are worth selling in. The end value is not the cause: the owners send almost the same $w'$ in world A and in world B (Figure 4c). $w'$ varies a lot from day to day (0--70 EUR/MWh, mean 35), but its distribution is nearly identical in both worlds, while the energy kept at midnight is very different.
+
+\fig{fig4c_wprime}{4c}{Main LEAR run. Left: daily $w'$, mean over the batteries, in both worlds (band: 10--90\,\% of the batteries in world A). Centre: all battery-days of the evaluation period. Right: energy stored at midnight.}
+
+\subsection{Why: the coordination problem}
+\label{sec:coord}
+\fig{fig5_coordination}{5}{Main run, perfect prices, 20 February 2025. (a) Optimal prices $\lambda^\star$ of the day: most hours share their price with another hour. (b) With perfect prices the batteries plan 2.0 times the optimal volume (median over the evaluation days: 1.9), and the market rations each hour separately. (c) 50 batteries offer, against 21 used in the SOC optimum: 2 clear as planned, 10 sell their discharge but do not buy the charge before it, 24 buy the charge but do not sell the discharge, 14 clear partly or not at all. With the days chained the batteries hold energy, so no load is shed. (d) Welfare loss against the forecast error, MAE (dots) and RMSE (squares): better forecasts reduce the loss, but not below the level reached with perfect prices.}
+
+\noindent\textbf{Forecast error in panel (d) and in the table of Section 7.1.} For each main run, over the 100 evaluation days $\mathcal D$, the $N=100$ batteries and the $T=24$ hours:
+\[
+\text{MAE}=\frac{1}{|\mathcal D|\,N\,T}\sum_{d\in\mathcal D}\sum_{e=1}^{N}\sum_{h=1}^{T}\Bigl|\hat\lambda^{k(e)}_{d,h}-\lambda^{B}_{d,h}\Bigr|,\qquad
+\text{RMSE}=\sqrt{\frac{1}{|\mathcal D|\,N\,T}\sum_{d\in\mathcal D}\sum_{e=1}^{N}\sum_{h=1}^{T}\Bigl(\hat\lambda^{k(e)}_{d,h}-\lambda^{B}_{d,h}\Bigr)^{2}},
+\]
+where $\lambda^B_{d,h}$ is the price cleared in world B of the same run and $\hat\lambda^{k(e)}_{d,h}$ is the common forecast of the type $k(e)$ of battery $e$, before the individual $\pm2\,\%$ noise: persistence, $\hat\lambda_{d,h}=\lambda^B_{d-1,h}$; one LEAR, the LEAR forecast with $W=84$ trained on the history of $\lambda^B$; three types, the LEAR with $W=56$, 84 or 112 of each battery (so the sum over $e$ weights each type by its number of batteries); perfect prices, $\hat\lambda_{d,h}=\lambda^\star_{d,h}$ of world A. The MAE weighs every deviation equally; the RMSE weighs large deviations more, so the ratio RMSE/MAE shows whether the error comes from many small deviations (ratio close to 1) or from a few large ones (ratio well above 1). For perfect prices neither is a forecast error: it is the gap between the optimal price of world A and the price that clears in world B, which exists because the batteries' own bids move the price.
+
+\medskip
+In the SOC optimum, 65\,\% of hours share their price with another hour of the same day: storage itself equalises prices across the hours it moves energy between. A battery that only sees prices is then indifferent between those hours. Its own optimisation is linear, so it picks a corner: full power\pagebreak[4] in a few of them. Many batteries pick the same hours, the hourly market rations them hour by hour, and charge and discharge of the same battery are rationed independently.
+
+\textbf{The price supports the optimal dispatch, but it does not select it.} To coordinate, each owner would need to know the \emph{quantities} the others will move, which the price does not reveal. The SOC design solves this because the ISO allocates the quantities. With perfect prices and many heterogeneous batteries, the corners of different batteries fall in different hours by chance (different parameters and individual errors), and their sum resembles the ISO profile; with LEAR, all batteries share nearly the same forecast error and move together.
+
+\fig{fig6_offers_day}{6}{5 March 2025, main run, 100 batteries, days chained. Left: schedules set by the ISO (one colour per battery, stacked): 26 batteries are used, 196 MWh discharged and 227 MWh charged. Right: what the owners offer with LEAR (bars) and what clears (black line): 1077 MWh of discharge and 1321 MWh of charge are offered, of which 151 and 440 MWh clear; offers of up to 400 MW pile into a few hours. Top: demand (black), renewables available (green) and the thermal capacity ($K=210$ MW) stacked on top of them, coloured by marginal cost from 35 to 65 EUR/MWh, as in Figures 2a and 2c. Renewables exceed demand in every hour except 11--13 h (net load 45--76 MW). The ISO covers that gap with the batteries, so no thermal unit runs all day. Bottom: prices of the day. The ISO's optimal prices stay between 0 and 3.3 EUR/MWh. The owners' offer prices sit on their forecast: at 12--13 h all 100 batteries ask 31.8 EUR/MWh and the price clears at 31.3, just below, so only a small part of the discharge sells; at 11 h the price is highest (41.5) but the forecast was 23, and no battery offers; at 16 h and 22 h the batteries bid about 3 EUR/MWh to charge and the price clears at 6.1 and 4.2, above most of their bids.}
+
+\subsection{Storage share and granularity}
+Five capacities (1, 4, 8, 17 and 33\,\% of the daily generation, i.e.\ 48 to 1600 MWh) are each split into 1, 10, 30, 100 or 200 batteries (25 configurations, LEAR $W=56$ and perfect prices, days chained, own $w'$, 50 evaluation days).
+
+\fig{fig7_grid_loss}{7}{Welfare loss of the owners' hourly bids against the ISO. Light grey: lost even with perfect prices; colour: extra loss from LEAR forecast errors.}
+\fig{fig8_grid_panels}{8}{Same results as Figure 7, one panel per storage level.}
+\fig{fig8b_grid_numbers}{8b}{Same results as numbers: loss with LEAR (in brackets: with perfect prices).}
+\begin{itemize}
+\item With 10 to 200 batteries the LEAR loss grows with the amount of storage: 40--42\,\% of $V$ at 1\,\% (0.29--0.32 k EUR/day), 61--62\,\% at 4\,\%, 66--75\,\% at 8\,\%, 68--75\,\% at 17\,\% and 70--78\,\% at 33\,\% (3.6--4.1 k EUR/day). The more storage, the more energy gets stuck (Figure 4b).
+\item With perfect prices the loss stays at 23--43\,\% for 10 or more batteries, and falls as the number of batteries grows (more chance diversification): with 30 or more batteries it is 21--30\,\%, with 100 or more 21--28\,\%, at every storage level. The cost of coordination does not grow with the amount of storage.
+\item The extra loss due to forecast errors grows with the amount of storage: 15--18 points at 1\,\%, 30--35 at 4\,\%, 39--41 at 8\,\%, 36--49 at 17\,\% and 35--52 at 33\,\% (10 or more batteries).
+\item A single battery is the worst case: 47--85\,\% with LEAR and 43--74\,\% with perfect prices. It bids its whole power in a few hours, moves the price itself and is cleared only partly.
+\end{itemize}
+\vspace{12.3pt}
+\noindent\textbf{Battery profits.} $\text{Profit}=\text{energy sold}-\text{energy bought}-\text{wear}-\text{imbalance penalty}+w(s_T-s_0)$. Under the ISO (world A of the LEAR and perfect owners) the batteries earn 0.6 k EUR/day at 48 MWh, 1.0--1.2 k at 192--384 MWh, 1.6--1.7 k at 800 MWh and 1.8--1.9 k at 1600 MWh. Bidding hourly with LEAR they earn far less: 0.3--0.4 k at 48 MWh and 0.1--0.7 k from 192 MWh on, i.e.\ 10--63\,\% of their ISO profit. With perfect prices and 30 or more batteries they earn about as much as under the ISO (81--127\,\%); a single battery earns only 30--64\,\%.
+
+\fig{fig9_profits}{9}{Total profit of the batteries, mean EUR/day over the 50 evaluation days: (a) under the ISO, (b) when the owners bid hourly with LEAR. Same vertical scale.}
+\fig{fig9b_profit_numbers}{9b}{Same profits as numbers, and the difference owners minus ISO.}
+\fig{fig9c_profit_batteries}{9c}{Profit of each of the 100 batteries (mean over the evaluation days) under the ISO (world A of the LEAR and perfect owners), with perfect prices and with LEAR. With LEAR, from 192 MWh on some batteries lose money.}
+
+\vspace{15.6pt}
+\noindent\textbf{Where the welfare loss goes.} By cause (Figure 10a), the loss is mainly \textbf{higher thermal cost} (0.2--4.6 k EUR/day): energy is moved between the wrong hours or not at all. The redispatch premium for undeliverable schedules adds 0.1--0.5 k EUR/day; no load is shed. Owners wear their batteries less than the ISO (a small gain), and the change in stored energy over the day is now small. By who (Figure 10b), both sides lose: the batteries lose 0.2--1.4 k EUR/day of profit against the ISO; the rest of the system (generators, consumers and the system operator together) loses little at 48 MWh (under 0.1 k) but 1.1--2.8 k EUR/day from 384 MWh on.
+
+\fig{fig10_loss_split}{10}{(a) The welfare loss split by cause. (b) The same loss split between the batteries (lost profit) and the rest of the system. Groups: storage level; within a group: number of batteries.}
+
+\vspace{15.6pt}
+\noindent\textbf{Offers on one day, every configuration.} Figures 11a--11e show, for each storage level, the ISO schedules (top; world A of the LEAR and perfect owners), the offers with perfect prices (middle) and with LEAR (bottom) on 5 March 2025, days chained. Bars: offers, one colour per battery, stacked; black line: net cleared. The top row shows the system on that day: demand, renewables available and the thermal capacity stacked on top of them, coloured by marginal cost (as in Figures 2a and 2c). Under each row, the prices of that day: for the ISO the optimal price $\lambda^\star$; for the owners their forecast (mean of the batteries), the median price at which they offer to discharge and bid to charge, and the price that cleared. The offer prices are rebuilt exactly from the stored runs (same forecasts, start energy, $w'$ and seeds; the offered quantities match to $10^{-5}$ MW). With perfect prices and 384 MWh or more, $\lambda^\star$ stays below 7 EUR/MWh all day, yet the price that clears jumps to 36--46 EUR/MWh in one or two hours in almost every configuration (not with 10 batteries at 800 and 1600 MWh): the owners' own offers, made at $\lambda^\star$, move the price. With 48 and 192 MWh the peak is already in $\lambda^\star$ (42 and 36 EUR/MWh). The loss in each title is that day's loss against the owner type's own world A; on a single day it can be negative, because energy moved between days counts on the day it is stored or used.
+
+\fig{fig11a_E48}{11a}{48 MWh (1\,\% of daily generation).}
+\fig{fig11b_E192}{11b}{192 MWh (4\,\%).}
+\fig{fig11c_E384}{11c}{384 MWh (8\,\%).}
+\fig{fig11d_E800}{11d}{800 MWh (17\,\%).}
+\fig{fig11e_E1600}{11e}{1600 MWh (33\,\%).}
+
+The ISO schedule hardly depends on how the capacity is split. At 800 MWh, with perfect prices and 30 or more batteries, the offers spread over many hours and look like the ISO profile; with LEAR, they pile into a few hours at full power (offers of up to 400 MW in hours where about 80 MW clear). A single battery with perfect prices also bids its whole power in a few hours. At 48 MWh the picture is much milder: the batteries are too small to move prices, and perfect prices come close to the ISO (1--18\,\% on this day; LEAR 9--41\,\%).
+
+\subsection{Computation time}
+The table below compares the clearing problems of the two worlds as the number of batteries grows (storage of 800 MWh, LEAR owners, median over 10 evaluation days of the grid runs). The problems are rebuilt from the stored runs with the same start energy, end values and bids; the hourly clearing reproduces the stored prices exactly. Times are for one CPU core (Intel Xeon, 2.1 GHz) with the HiGHS solver of SciPy 1.18.
+
+\newpage
+\begin{table}[H]
+\centering\small
+\begin{tabular}{rrrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{World A: SOC design (1 LP, 24 h)} & \multicolumn{2}{c}{World B: hourly (24 LPs)} & \multicolumn{2}{c}{Owner, per battery}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+$N$ & variables & constraints & time (ms) & var./hour & time (ms) & plan (ms) & bids (ms)\\
+\midrule
+1 & 2\,544 & 4\,812 & 17 & 104 & 42 & 9 & 79\\
+10 & 3\,192 & 5\,460 & 24 & 122 & 44 & 9 & 88\\
+30 & 4\,632 & 6\,900 & 40 & 162 & 49 & 9 & 94\\
+100 & 9\,672 & 11\,940 & 126 & 302 & 54 & 9 & 93\\
+200 & 16\,872 & 19\,140 & 276 & 502 & 65 & 10 & 99\\
+\bottomrule
+\end{tabular}
+\captionsetup{justification=centering,font=small,skip=0pt}
+\caption{Solver time of the market clearing per day. World A: the ISO's linear programme with all batteries and generators (range over the 10 days at $N=200$: 129--335 ms). World B: the 24 hourly clearings together. Owner: 48-hour plan with end value, and construction of the hourly bids (Section~\ref{sec:decide}), run by each owner in parallel. One LEAR forecast (24 models, $W=84$) takes 3--5.5 s, the same for both worlds.}
+\end{table}
+\vspace{-9.7pt}
+
+\begin{itemize}
+\item Each battery adds 72 variables and 72 constraints to the SOC programme (charge, discharge and energy in each of the 24 hours). The time grows roughly in proportion: from 17 ms with one battery to 0.28 s with 200, about 4 times the hourly clearing.
+\item The hourly clearing grows little with $N$ (42 to 65 ms): each battery adds two variables to each of 24 small, independent problems.
+\item Both are far below one second; in this setup the cost of the SOC design is not computation. The time of a whole run is dominated by the owners' LEAR forecasts, which both designs need.
+\item These numbers do not transfer to EUPHEMIA. Here both markets are linear programmes for one zone; EUPHEMIA solves a mixed-integer problem (block and complex orders) for many zones with a network, under a time limit. How the intertemporal SOC constraints interact with its integer variables cannot be measured with this model; what it shows is that the SOC coupling itself is cheap in a linear programme and grows linearly with the number of batteries.
+\end{itemize}
+
+%% ------------------------------------------------------------------ 8
+\section{Conclusions and limitations}
+\label{sec:concl}
+\noindent\textbf{Conclusions.}
+\begin{enumerate}
+\item With realistic forecasting, days chained and every battery choosing its own end value, the existing hourly format loses 62--73\,\% of the value of storage against the SOC design in the main run, and from about 40\,\% (1\,\% of daily generation) to 68--78\,\% (17--33\,\%) in the grid; the loss in euros grows with the amount of storage.
+\item Even with the exact prices of today 21--43\,\% is lost (21--30\,\% with 30 or more batteries), at every storage level, while the cost of forecast errors grows from 15 to about 50 points as storage grows from 1 to 33\,\% of the daily generation: optimal prices are flat across hours, so prices alone cannot tell each battery how much to move in which hour. This is the coordination problem, and the benefit of the SOC design: the ISO allocates the quantities.
+\item With forecasts, uncoordinated offers also leave energy stuck in the batteries, and this carries over from day to day. Treating days as independent hides this effect and inflates the value of storage through the end-of-day value.
+\end{enumerate}
+\textbf{Limitations.}
+\begin{itemize}
+\item One zone, no interconnections; DK1 in reality trades heavily with its neighbours.
+\item Stable thermal costs and perfect demand/renewable forecasts: LEAR's task is easier than in reality, and exact price ties are more frequent (Section~\ref{sec:fw-inputs}).
+\item Owners are price takers and bid only their planned quantity; no exclusive groups or block orders, no market power. They adapt only through their forecast: LEAR is retrained on the prices cleared in their own world, but this feedback is slow, shared by all owners of a type, and does not respond to whether a battery's own bids cleared; owners do not lower their asks when their energy does not clear (Section~\ref{sec:fw-react}).
+\item The end value comes from a 48-hour plan with no value at hour 48; nobody (ISO or owner) looks further ahead.
+\item The grid runs use a shorter evaluation period (50 days).
+\end{itemize}
+
+%% ------------------------------------------------------------------ 9
+\section{Future work and ideas}
+\subsection{Energy-limited bids: let the market choose the hours}
+The main loss in world B comes from coordination (Section~\ref{sec:coord}): all batteries share the same forecast, so they all offer in the same hours, while the price clears in hours where nobody offered (5 March 2025, Figure 6). An intermediate format would let each battery send, instead of one bid per hour, a \emph{window} of hours with a limit on the total energy:
+\[
+\sum_{t\in S_e}p_{e,t}\le E_e,\qquad 0\le p_{e,t}\le\bar p_e\quad\forall t\in S_e,
+\]
+with one bid price $u_e$ for the whole charging window $S_e$, and the same for discharging (window $S'_e$, energy $E'_e$, offer price $c_e$, $\sum_{t\in S'_e}g_{e,t}\le E'_e$, $0\le g_{e,t}\le\bar g_e$).
+\begin{itemize}
+\item \textbf{The market stays an LP}: no binaries, uniform marginal prices, no paradoxically rejected orders, unlike exclusive groups of blocks.
+\item \textbf{The market spreads the energy over the window}: it places the charging of all batteries in the cheapest hours of the window until their prices equalise, as the ISO does in world A, instead of all batteries stacking on the hour their forecast points to.
+\item \textbf{Prices from $\pi$}: one price per window, from the same rules as now but with a reference price instead of the forecast of each hour, e.g.\ $u_e=a_e(\pi^{\text{ref}}-\bar\nu)-\varepsilon_e$ with $\pi^{\text{ref}}$ the price at which the battery expects to discharge (or $w'_e$). The battery is then indifferent between the hours of the window. The dual $\eta_{S_e}$ of the energy limit acts as the value of energy inside the window, a local version of the $\mu_t$ of the SOC design.
+\item \textbf{Windows}: the charging and discharging segments of the 48-hour plan, or the hours in which the forecast is below / above a threshold.
+\end{itemize}
+\textbf{Charging and discharging are decoupled.} With two separate limits, the discharge can clear while the charge does not, and the battery would sell energy it does not hold. Two variants:
+\begin{enumerate}
+\item \emph{Stand-alone limits}: $E_e\le(\bar s_e-s_{e,0})/\alpha_e$ and $E'_e\le\beta_e\,s_{e,0}$. Always feasible, but the discharge can only use the energy held at the start of the day (conservative).
+\item \emph{Coupled limits}: $\sum_{t\in S'_e}g_{e,t}\le\beta_e\bigl(s_{e,0}+\alpha_e\sum_{t\in S_e}p_{e,t}\bigr)$. More flexible, but already a state-of-charge constraint with one intermediate step, i.e.\ close to the storage orders proposed for EUPHEMIA.
+\end{enumerate}
+This gives a scale of how much information about the battery the market algorithm holds:
+\[
+\text{hourly bids (B)}\ \to\ \text{energy-limited, stand-alone (1)}\ \to\ \text{energy-limited, coupled (2)}\ \to\ \text{full SOC (A)},
+\]
+and measuring the loss at each step would show how much of the 60--70\,\% loss can be recovered without the full SOC design. Neither (1) nor (2) is a product of EUPHEMIA today; both would be product proposals. Even with energy-limited windows, the batteries' end values $w'$ are still set from forecasts, so the coordination across days through $w'$ remains.
+
+\textbf{Plan.} Variant (1) on the main run (800 MWh, 100 batteries, LEAR), windows from the plan's segments and one price per window: only the construction of the bids and one constraint per window in the market LP change. Then variant (2), then the storage grid.
+
+\subsection{Realistic forecast inputs for LEAR}
+\label{sec:fw-inputs}
+\textbf{Motivation.} LEAR uses demand and renewable production of the target day as inputs, and today they are the \emph{true} values (limitation 2 in Section~\ref{sec:concl}). In reality an owner bidding for day $d$ only has the TSO's day-ahead forecasts of load, wind and solar, and for day $d+1$ (the second half of the 48-hour plan) forecasts made one day earlier still. The present setup therefore gives LEAR an easier task than in reality, and makes exact price ties more frequent.
+
+\textbf{Proposal.} Replace the true inputs by forecasts, only on the owners' side; the market and the ISO keep clearing on the true demand and renewables:
+\[
+\hat D_{d,h}\ \text{and}\ \hat R_{d,h}\ \text{(today)},\qquad \hat D_{d+1,h}\ \text{and}\ \hat R_{d+1,h}\ \text{(tomorrow, longer horizon)}
+\]
+as inputs of LEAR and of direct LEAR, in both worlds. Two ways to obtain them:
+\begin{enumerate}
+\item \emph{Real forecasts}: the published day-ahead forecasts of DK1 load, wind and solar (ENTSO-E Transparency Platform or Energinet), scaled with the same factors as the actual series (Section~\ref{sec:data}).
+\item \emph{Synthetic errors}: $\hat R_{d,h}=R_{d,h}\,(1+\varepsilon_{d,h})$ with an AR(1) error over the hours, calibrated to the real forecast errors, and a larger spread for day $d+1$. This also allows a sweep over the forecast quality.
+\end{enumerate}
+\textbf{What to measure.} MAE and RMSE of LEAR against the cleared prices, and the loss of the LEAR and perfect owners (the latter are affected only through $w'$). This isolates how much of the result depends on knowing tomorrow's demand and renewables, and tests whether the loss changes when exact price ties become rarer.
+
+\subsection{Owners that react when their offers do not clear}
+\label{sec:fw-react}
+\textbf{Motivation.} Today owners adapt only through their forecast (limitation 3 in Section~\ref{sec:concl}): LEAR is retrained on the prices cleared in its own world, so hours that the batteries themselves depress are forecast lower afterwards. This feedback is slow (84-day window), shared by all owners of a type, and blind to whether a battery's own bids cleared. In the hours where nothing clears, LEAR sees the thermal price, as if the batteries did not exist, and when the forecast is right but the ask is slightly above it (5 March 2025, 12--13 h: asks at 31.8, price 31.3) LEAR has nothing to correct. As a result the owners stay 55--65\,\% full for the whole evaluation period (Figure 4c).
+
+\textbf{Proposal.} Each battery keeps a penalty $\phi^g_{e,h}$ for discharging and $\phi^p_{e,h}$ for charging in hour $h$ of the day, learned from its own clearing results, and adds it to its 48-hour plan:
+\[
+\min_{p,g,s}\ \sum_{t=1}^{48}\Bigl[(\epsilon_e+\hat\lambda_{e,t}+\phi^p_{e,h(t)})\,p_t+(\zeta_e-\hat\lambda_{e,t}+\phi^g_{e,h(t)})\,g_t\Bigr]
+\]
+with the same constraints as in Section~\ref{sec:decide}. After every day the penalties are updated with the share of the offered energy that did not clear,
+\[
+\phi^g_{e,h}\leftarrow(1-\rho)\,\phi^g_{e,h}+\eta_e\,\frac{\text{offered}^g_{e,h}-\text{cleared}^g_{e,h}}{\bar g_e},
+\]
+and likewise for charging; $\rho$ lets old penalties fade when the offers clear again. A penalty acts like a lower expected price in that hour: it moves the planned discharge to other hours and, because it lowers the value of the energy held, it also lowers $w'$ and thus the asks of all hours. It replaces the rule ``owners do not lower their asks when their energy does not clear'' by a simple learning rule, while the owners remain price takers and use no information about other batteries.
+
+\textbf{Points to watch.}
+\begin{itemize}
+\item \emph{Herding}: if all owners use the same $\eta$, they all leave the same hour at the same time. Different learning rates $\eta_e$ per battery (drawn like the other parameters) avoid this.
+\item \emph{Undercutting}: lower asks clear more often but at lower prices; the welfare effect has to be measured, not assumed. With enough learning the outcome may move towards the SOC optimum, which would itself be a result.
+\item \emph{Tuning}: sweep $\eta\in\{0.1,0.3,1\}$ EUR/MWh per unit of uncleared share and $\rho$, and report the loss, the energy at the start of the day and the share of offered energy that clears.
+\end{itemize}
+
+\subsection{Other ideas}
+\begin{itemize}
+\item Exclusive groups of blocks, or the ``spread'' rule for owners' bids, to let the market choose between equal-price hours.
+\item Daily thermal costs from real fuel and CO$_2$ prices (the present supply curve, 35--65 EUR/MWh, is stylised and about half the level of real DK1 marginal costs in this period).
+\item Spain as a solar-dominated robustness case.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\small
+\bibitem{baldick} R. Baldick (2026). A state-of-charge based formulation for storage participation in electricity markets: Technical Reference. arXiv:2606.14993. The SOC design and the reference example (its Section 4.7) used in this report.
+\bibitem{lago} Lago, J., Marcjasz, G., De Schutter, B., Weron, R. (2021). Forecasting day-ahead electricity prices: a review of state-of-the-art algorithms, best practices and an open-access benchmark. \emph{Applied Energy} 293.
+\bibitem{marcjasz} Marcjasz, G., Serafin, T., Weron, R. (2018). Selection of calibration windows for day-ahead electricity price forecasting. \emph{Energies} 11(9), 2364.
+\bibitem{energinet} Energinet, Energi Data Service: Production and Consumption -- Settlement (DK1).
+\end{thebibliography}
+
+\appendix
+\section{Reproducing the runs}
+\label{sec:repro}
+All code is in \texttt{Code/} of the thesis repository (after the clean-up of 2 December 2026; \texttt{Code/README.md}); the data in \texttt{Data/dk1/}. It runs on Windows, Linux and macOS. Rerunning the first 25 days of four runs reproduces the stored results number by number (\texttt{tests/test\_reproduce.py}).
+
+\medskip
+\noindent{\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+File & Role\\
+\midrule
+\texttt{m2/system.py} & DK1 data, scaling, thermal supply curve (210 MW, 35--65 EUR/MWh), batteries, one case per day.\\
+\texttt{m2/soc\_design.py} & World A: the ISO's SOC linear programme of one day; prices without storage.\\
+\texttt{m2/owner.py} & Each battery: 48-hour plan, end value $w'$ (mid rule), hourly bids (pre-limit vertex).\\
+\texttt{m2/lear.py} & LEAR forecasts of today and, directly, of tomorrow.\\
+\texttt{m2/hourly\_market.py} & World B: hourly clearing, real-time repair and redispatch, welfare and battery profit.\\
+\texttt{world\_a.py TYPE} & One run of world A, days chained (\texttt{--suf}, \texttt{--d0}, \texttt{--win}, \texttt{--mwh}, \texttt{--n}); writes \texttt{results/dk1\_bench<suf>.pkl}. Perfect owners share the lear1 world A.\\
+\texttt{world\_b.py TYPE} & One run of world B against the world A of the same run; writes \texttt{results/dk1\_<type><suf>.pkl}.\\
+\texttt{run\_all.py} & Launcher: \texttt{--scope test} (2 jobs of 12 days) or \texttt{full} (the 54 jobs), \texttt{--workers}; finished jobs are skipped; \texttt{--summary} writes \texttt{summary\_w48.csv}.\\
+\texttt{figures/*.py} & All figures of this report (\texttt{make\_all.py}); Figure 2b is \texttt{tikz/model\_infographic.tex}.\\
+\texttt{timing/*.py} & Computation times (Section 7.5).\\
+\bottomrule
+\end{tabularx}}
+
+\medskip
+\noindent Here the 54 jobs took about 16 h with 2 cores (main LEAR runs 1.5--3.5 h each, grid jobs 10--60 min).
+
+\end{document}
