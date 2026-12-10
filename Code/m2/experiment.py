@@ -8,7 +8,7 @@ from .system import all_cases
 from .lear import Lear
 from . import T, ERR
 
-MODES = ("perfect", "naive", "lear1", "lear3")
+MODES = ("perfect", "persistence", "lear1", "lear3")
 
 
 def arguments(doc):
@@ -39,7 +39,7 @@ class Experiment:
         self.lear = Lear(np.array([c["D"][0] for c in self.cases]), np.array([c["gens"][0]["blocks"][0][1] for c in self.cases]),
                          np.array(list(pd.to_datetime(self.dates).dayofweek)))
 
-        # LEAR window of each battery (0 = no LEAR: naive or perfect owners)
+        # LEAR window of each battery (0 = no LEAR: persistence or perfect owners)
         if a.mode == "lear1":
             self.types = np.full(self.N, a.win)
         elif a.mode == "lear3":

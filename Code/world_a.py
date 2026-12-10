@@ -1,9 +1,9 @@
 """World A: the SOC design, days chained. Every day each battery sends the ISO its own end value w'.
 
 w' comes from the battery's 48-hour plan (owner.end_value) with its forecasts:
-  today    : naive = yesterday's price of world A; lear1/lear3 = LEAR on world A's price history;
+  today    : persistence = yesterday's price of world A; lear1/lear3 = LEAR on world A's price history;
              perfect = like lear1 (so perfect and lear1 owners share world A);
-  tomorrow : direct LEAR forecast of day d+1 on world A's history (naive: today's forecast).
+  tomorrow : direct LEAR forecast of day d+1 on world A's history (persistence: today's forecast).
 Welfare counts stored energy at the fixed accounting value w, so the sum over the days telescopes.
 Output: <out>/dk1_bench<suf>.pkl = dict(info, bench=[one dict per day], FC)."""
 import os
@@ -37,10 +37,10 @@ for k in range(nd):
     Sd = [dict(S, s0=float(x)) for S, x in zip(case["ess"], s0)]
 
     # ---- forecasts of tomorrow (f2) and of today (f1), by LEAR window
-    f2 = {W: X.lear.forecast_next(PA, k, W) if (k >= 8 and FC != "naive") else None for W in (X.windows or [a.win])}
+    f2 = {W: X.lear.forecast_next(PA, k, W) if (k >= 8 and FC != "persistence") else None for W in (X.windows or [a.win])}
     if k == 0:
         f1 = {W: prices_without_storage(case) for W in f2}
-    elif FC == "naive":
+    elif FC == "persistence":
         f1 = {W: PA[k - 1].copy() for W in f2}
     else:
         f1 = {W: X.lear.forecast(PA, k, W) for W in f2}
