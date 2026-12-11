@@ -43,7 +43,7 @@ python world_b.py lear1 --suf _w48_grid_E800_N100_lear1 --d0 106 --win 56 --mwh 
 
 | run | days | storage | batteries | owner types |
 |---|---|---|---|---|
-| main (`_w48_main_<type>`) | 1 Oct 2024 – 30 Apr 2025 (212), last 100 evaluated | 800 MWh | 100 | perfect, naive, lear1 (W = 84), lear3 (56/84/112) |
+| main (`_w48_main_<type>`) | 1 Oct 2024 – 30 Apr 2025 (212), last 100 evaluated | 800 MWh | 100 | perfect, persistence, lear1 (W = 84), lear3 (56/84/112) |
 | grid (`_w48_grid_E<E>_N<N>_<type>`) | from 15 Jan 2025 (106), last 50 evaluated | 48, 192, 384, 800, 1600 MWh | 1, 10, 30, 100, 200 | lear1 (W = 56), perfect |
 
 Perfect-price owners compute w' from LEAR forecasts, exactly like the lear1 owners. They therefore share the lear1 world A,

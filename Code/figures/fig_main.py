@@ -10,7 +10,7 @@ def loss_main():
     B = world_a(main_run("lear1"))
     bench = B["bench"]
     dates = pd.to_datetime(B["info"]["dates"])
-    RUNS = [("perfect", "Perfect prices (λ*)", "#555555"), ("naive", "S1 · naive (yesterday)", "#e8a33d"),
+    RUNS = [("perfect", "Perfect prices (λ*)", "#555555"), ("persistence", "S1 · persistence (yesterday)", "#e8a33d"),
             ("lear1", "S2 · one LEAR (84 d)", "#2a6fdb"), ("lear3", "S3 · three LEAR types", "#2e8b57")]
     EV = 112                                          # first evaluation day
 

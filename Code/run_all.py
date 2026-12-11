@@ -29,7 +29,7 @@ def jobs(scope):
     if scope == "test":
         return [(f"_test_{m}", m, ["--d0", "106", "--win", "56", "--mwh", "192", "--n", "10", "--ndays", "12"]) for m in ("lear1", "perfect")]
 
-    J = [(f"_w48_main_{m}", m, ["--d0", "0", "--win", "84"]) for m in ("lear1", "lear3", "naive", "perfect")]   # 800 MWh, 100 batteries
+    J = [(f"_w48_main_{m}", m, ["--d0", "0", "--win", "84"]) for m in ("lear1", "lear3", "persistence", "perfect")]   # 800 MWh, 100 batteries
     for E in sorted(E_GRID, reverse=True):                                   # largest first: the longest jobs start early
         for N in sorted(N_GRID, reverse=True):
             for m in ("lear1", "perfect"):

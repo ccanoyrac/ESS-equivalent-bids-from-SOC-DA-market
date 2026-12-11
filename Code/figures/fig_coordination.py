@@ -101,7 +101,7 @@ def err(mode):
     return np.abs(E).mean(), np.sqrt((E ** 2).mean()), loss
 
 
-pts = [("perfect prices", "perfect", "#222"), ("S1 naive", "naive", "#e8a33d"), ("S2 one LEAR", "lear1", "#2a6fdb"), ("S3 three types", "lear3", "#2e8b57")]
+pts = [("perfect prices", "perfect", "#222"), ("S1 persistence", "persistence", "#e8a33d"), ("S2 one LEAR", "lear1", "#2a6fdb"), ("S3 three types", "lear3", "#2e8b57")]
 vals = {m: err(m) for _, m, _ in pts}
 for m, (mae, rmse, loss) in vals.items():
     print("panel d", m, "MAE %.2f RMSE %.2f loss %.1f" % (mae, rmse, loss))

@@ -4,7 +4,7 @@ Runs made on the same kind of machine agree exactly; across machines (e.g. Windo
 the last digits, so differences up to TOL are accepted and reported.
 
   python tests/test_reproduce.py --stored results --days 25            # grid E192 N10 (lear1, perfect)
-  python tests/test_reproduce.py --stored results --days 25 --main     # also the main runs of the naive and lear3 owners
+  python tests/test_reproduce.py --stored results --days 25 --main     # also the main runs of the persistence and lear3 owners
 """
 import argparse
 import os
@@ -20,7 +20,7 @@ TOL = 1e-6
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = [("_w48_grid_E192_N10_lear1", "lear1", ["--d0", "106", "--win", "56", "--mwh", "192", "--n", "10"]),
          ("_w48_grid_E192_N10_perfect", "perfect", ["--d0", "106", "--win", "56", "--mwh", "192", "--n", "10"])]
-MAIN = [("_w48_main_naive", "naive", ["--d0", "0", "--win", "84"]), ("_w48_main_lear3", "lear3", ["--d0", "0", "--win", "84"])]
+MAIN = [("_w48_main_persistence", "persistence", ["--d0", "0", "--win", "84"]), ("_w48_main_lear3", "lear3", ["--d0", "0", "--win", "84"])]
 
 
 def run(tmp, suf, mode, args, days, stored):

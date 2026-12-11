@@ -45,13 +45,13 @@ for d in range(NDAY):
     fc, fcn = {}, {}
     if MODE == "perfect":
         fc[0] = b["lam"].copy()
-    elif MODE == "naive" or d == 0:
+    elif MODE == "persistence" or d == 0:
         fc[0] = (b["lam0"] if d == 0 else P[d - 1]).copy()
 
     if MODE == "perfect":                                 # tomorrow: LEAR on world A's prices
         LA = np.array([B[j]["lam"] for j in range(d + 1)] + [np.zeros(T)] * (NDAY - d - 1))
         fcn[0] = X.lear.forecast_next(LA, d, WIN) if d >= 8 else (b["lam0"] if d == 0 else LA[d - 1]).copy()
-    elif MODE == "naive" or d == 0:
+    elif MODE == "persistence" or d == 0:
         fcn[0] = fc[0].copy()
 
     for W in X.windows:                                   # lear1 / lear3

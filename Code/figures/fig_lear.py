@@ -150,7 +150,7 @@ n = len(rng)
 t = np.arange(n * 24)
 YM = 75                                               # top of the price axis (higher prices are annotated)
 
-# the two weeks as one hourly series: cleared price, LEAR forecast, naive forecast (yesterday) and lambda*
+# the two weeks as one hourly series: cleared price, LEAR forecast, persistence forecast (yesterday) and lambda*
 cat = lambda X: np.concatenate([np.asarray(X[d]) for d in rng])
 Pc, Fc, Nc, Lc = cat(P), cat(FC), np.concatenate([P[d - 1] for d in rng]), np.concatenate([B[d]["lam"] for d in rng])
 CF, CL, CN = "#d6453d", "#2a6fdb", "#555555"
@@ -178,8 +178,8 @@ ax.set_ylabel("€/MWh")
 days(ax, False)
 ax.legend(frameon=False, ncol=3, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, 1.16))
 
-# (bottom) forecast errors, and the daily MAE of LEAR and of the naive forecast
-e.bar(t, np.clip(Nc - Pc, -60, 60), 1, color=CN, alpha=0.25, lw=0, label="naive: yesterday's cleared price (reference, not used)")
+# (bottom) forecast errors, and the daily MAE of LEAR and of the persistence forecast
+e.bar(t, np.clip(Nc - Pc, -60, 60), 1, color=CN, alpha=0.25, lw=0, label="persistence: yesterday's cleared price (reference, not used)")
 e.plot(t, np.clip(Fc - Pc, -60, 60), color=CF, lw=1, label="LEAR")
 e.axhline(0, color="k", lw=0.6)
 e.set_ylim(-62, 62)
@@ -188,13 +188,13 @@ days(e)
 mae1 = lambda a_, b_: np.abs(np.asarray(a_) - np.asarray(b_)).mean()
 for k, d in enumerate(rng):
     e.text(24 * k + 11.5, 67, f"{mae1(FC[d], P[d]):.0f} | {mae1(P[d - 1], P[d]):.0f}", ha="center", va="bottom", fontsize=7.5, color="#333", clip_on=False)
-e.set_title("daily MAE (€/MWh): LEAR | naive", loc="left", fontsize=8, color="#333", pad=16)
+e.set_title("daily MAE (€/MWh): LEAR | persistence", loc="left", fontsize=8, color="#333", pad=16)
 e.legend(frameon=False, ncol=2, fontsize=8.5, loc="lower left")
 
 # MAE over the 100 evaluation days
 ev = range(112, 212)
 mae = lambda F: np.mean([np.abs(F[d] - P[d]).mean() for d in ev])
-print("MAE lear", mae(FC), "naive", np.mean([np.abs(P[d - 1] - P[d]).mean() for d in ev]))
+print("MAE lear", mae(FC), "persistence", np.mean([np.abs(P[d - 1] - P[d]).mean() for d in ev]))
 save(fig, "lear_forecast_week.png", dpi=160, bbox_inches="tight")
 plt.close(fig)
 
