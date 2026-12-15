@@ -35,7 +35,7 @@ and after the change).
 \begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
 Step & Module and what changed & Results\\\midrule
 1 & \code{m2/system.py}: constants, arguments and variables; keys of the battery dict and of the case dict, renamed
-in every module, script and in the notebook; options of the runs (\code{--run-name}, \code{--first-day}, \dots) (Section 5) & identical\\
+in every module, script and in the notebook; options of the runs (\code{--run-name}, \code{--first-day}, \dots); names of \code{run_all.py} and the restart fix (Section 5) & identical\\
 2 & \code{m2/soc_design.py} & next\\
 3--6 & \code{owner.py}, \code{lear.py}, \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
 \bottomrule\end{tabularx}
@@ -257,7 +257,7 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 \code{build_fleet(...)} & <<L:sy_fleet>> & 100 thermal blocks (\code{block_mw}, \code{block_cost}); batteries of 2 h with random \code{eta_charge}, \code{inv_eta_discharge}, \code{w_account}, wear (seed 1)\\
 \code{day_case}, \code{all_cases} & <<L:sy_case>>, <<L:sy_all>> & one case per day (keys \code{T}, \code{dt}, \code{n_nodes}, \code{D}, \code{generators}, \code{ess}); \code{info} = scale, thermal\_mw, blocks, dates\\
 \code{arguments}, \code{Experiment}, \code{noisy} & experiment <<L:ex_args>>, <<L:ex_exp>>, <<L:ex_noisy>> & options; the system, LEAR object and owner types of a run; own forecast $\times(1+U(-2\%,2\%))$\\
-\code{jobs}, \code{run}, \code{summary} & run\_all <<L:ra_jobs>>, <<L:ra_run>>, <<L:ra_sum>> & the runs; world A then B per job; table of results\\
+\code{jobs}, \code{run}, \code{world_b_finished}, \code{summary} & run\_all <<L:ra_jobs>>, <<L:ra_run>>, <<L:ra_fin>>, <<L:ra_sum>> & the runs; world A then B per job (unfinished world B redone); table of results\\
 \bottomrule\end{tabularx}
 
 \section{Figures, timing and test}
@@ -299,7 +299,15 @@ case \code{dT}, \code{N}; generator \code{Ru}, \code{Rd} & \code{dt}, \code{n_no
 \code{--suf}, \code{--d0}, \code{--win} & \code{--run-name}, \code{--first-day}, \code{--window} & options of \code{world_a.py} / \code{world_b.py}; \code{run_all.py}, test, README\\
 \code{--mwh}, \code{--n}, \code{--ndays} & \code{--storage-mwh}, \code{--n-batteries}, \code{--n-days} & options (in the code \code{a.storage_mwh}, \code{a.n_batteries}, \code{a.n_days})\\
 \code{X.win}, \code{X.d0}, \code{X.ndays} & \code{X.window}, \code{X.first_day}, \code{X.n_days} & attributes of \code{Experiment}\\
+\midrule
+\code{suf}, \code{mode}, \code{args} & \code{run_name}, \code{owner_type}, \code{options} & \code{run_all.py} (\code{run}, \code{summary}, \code{__main__})\\
+\code{A_DONE}, \code{fA}, \code{fB}, \code{lsuf} & \code{WORLD_A_READY}, \code{file_a}, \code{file_b}, \code{lear1_run_name} & \code{run_all.py}\\
+\code{cmd}, \code{env}, \code{t0}, \code{lg} & \code{command}, \code{process_env}, \code{start_time}, \code{log_file} & \code{run_all.py}
 \bottomrule\end{longtable}
+\textbf{Fix in \code{run_all.py}:} a job used to be skipped as soon as its world B file existed, but \code{world_b.py}
+saves every 20 days, so a run that had been stopped was never finished. Now \code{world_b_finished} checks that the file
+holds every day of the run (\code{ndone}); otherwise world B is run again. Results are not affected.
+
 The comment on the thermal capacity now says what was checked: with 210 MW the SOC optimum sheds no load for storage
 of 192 MWh or more (with 800 MWh, 202 MW would already be enough; with 48 MWh some load is shed even at 210 MW).
 

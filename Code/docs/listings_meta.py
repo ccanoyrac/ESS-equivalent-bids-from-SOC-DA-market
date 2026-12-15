@@ -4,7 +4,7 @@ numbers and the page numbers). Text is LaTeX; \code{...} prints code names. Upda
 Entry: id, title, target, what, inp, out, called, model, steps (list), vars (list of (name, meaning, symbol)).
 target = ("f", file, function | Class | Class.method)  or  ("b", file, first-line regex, last-line regex | None).
 """
-VERSION = "v4, code review step 1 (system.py, run options), 15 Dec 2026"
+VERSION = "v4, code review step 1 (system.py, run options, run_all.py), 15 Dec 2026"
 
 TITLE_LISTINGS = r"""
 \begin{titlepage}
@@ -97,11 +97,19 @@ add(id="ra_jobs", title="jobs(scope)", target=("f", "run_all.py", "jobs"),
     steps=[r"test: lear1 and perfect, $E=192$, $N=10$, 12 days from 15 Jan",
            r"main: \code{lear1}, \code{lear3}, \code{persistence}, \code{perfect}, 800 MWh, 100 batteries, from 1 Oct, $W=84$",
            r"grid: every $(E, N)$ with \code{lear1} and \code{perfect}, from 15 Jan, $W=56$"])
-add(id="ra_run", title="run(job)", target=("b", "run_all.py", r"^A_DONE = ", r'return suf, "done"'),
+add(id="ra_fin", title="WORLD\\_A\\_READY, world\\_b\\_finished(file\\_b, options)", target=("b", "run_all.py", r"^WORLD_A_READY = ", r'return saved\["ndone"\]'),
+    what=r"\code{WORLD_A_READY}: one signal per lear1 job, set when its world A is ready (the perfect job of the same configuration waits for it). \code{world_b_finished}: a world B file counts as finished only if it holds every day of the run; \code{world_b.py} saves every 20 days, so a stopped run leaves a file with fewer days (\code{ndone}) and is done again.",
+    inp="path of the world B file, options of the job", out="True / False", called=r"\code{run}")
+add(id="ra_run", title="run(job)", target=("f", "run_all.py", "run"),
     what="One job: world A (unless its file exists), then world B. Perfect owners copy the lear1 world A of the same configuration.",
-    inp="(run name, owner type, arguments)", out="(run name, status, seconds)", called=r"\code{__main__} (thread pool)",
-    steps=[r"perfect: wait for the lear1 world A and copy \code{dk1_bench<suf>.pkl}",
-           r"world B file exists: skip", r"run \code{world_a.py} (log \code{A<suf>.log}), then \code{world_b.py} (log \code{B<suf>.log})"])
+    inp="(run name, owner type, options)", out="(run name, status, seconds)", called=r"\code{__main__} (thread pool)",
+    steps=[r"perfect: wait for the lear1 world A (\code{WORLD_A_READY}) and copy \code{dk1_bench<run_name>.pkl}",
+           r"world B finished (\code{world_b_finished}): skip",
+           r"run \code{world_a.py} if its file is missing (log \code{A<run_name>.log}); set the signal of this job",
+           r"run \code{world_b.py} (log \code{B<run_name>.log})"],
+    vars=[("run_name, owner_type, options", "the job", "--"), ("file_a, file_b", "result files of world A and B", "--"),
+          ("lear1_run_name", "run of the lear1 owners with the same configuration", "--"), ("command(script)", "command line of world\\_a.py or world\\_b.py", "--"),
+          ("process_env", r"environment of the process: the current one plus \code{ENV}", "--"), ("log_file", "open log file", "--")])
 add(id="ra_sum", title="summary()", target=("f", "run_all.py", "summary"),
     what=r"Mean over the evaluation days (main: last 100, grid: last 50) of the value of storage, the loss of world B, $w'$ and the battery profit.",
     out=r"\code{results/summary_w48.csv}", called=r"\code{__main__}, \code{--summary}",
@@ -343,7 +351,7 @@ ENTRIES = E
 
 PARTS = [
     ("Running the experiments", [
-        (r"Launcher: \code{run_all.py}", ["ra_set", "ra_jobs", "ra_run", "ra_sum", "ra_main"]),
+        (r"Launcher: \code{run_all.py}", ["ra_set", "ra_jobs", "ra_fin", "ra_run", "ra_sum", "ra_main"]),
         (r"Options of a run: \code{m2/experiment.py}", ["ex_args", "ex_exp", "ex_noisy"]),
         (r"World A: \code{world_a.py}", ["wa_setup", "wa_loop", "wa_save"]),
         (r"World B: \code{world_b.py}", ["wb_setup", "wb_loop1", "wb_loop2"])]),
