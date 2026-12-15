@@ -37,8 +37,8 @@ Each job runs one configuration and one owner type: first `world_a.py`, then `wo
 Both scripts can also be run by hand:
 
 ```
-python world_a.py lear1 --suf _w48_grid_E800_N100_lear1 --d0 106 --win 56 --mwh 800 --n 100
-python world_b.py lear1 --suf _w48_grid_E800_N100_lear1 --d0 106 --win 56 --mwh 800 --n 100
+python world_a.py lear1 --run-name _w48_grid_E800_N100_lear1 --first-day 106 --window 56 --storage-mwh 800 --n-batteries 100
+python world_b.py lear1 --run-name _w48_grid_E800_N100_lear1 --first-day 106 --window 56 --storage-mwh 800 --n-batteries 100
 ```
 
 | run | days | storage | batteries | owner types |

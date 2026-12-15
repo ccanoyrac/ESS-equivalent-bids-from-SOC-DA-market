@@ -18,14 +18,14 @@ import numpy as np
 
 TOL = 1e-6
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CASES = [("_w48_grid_E192_N10_lear1", "lear1", ["--d0", "106", "--win", "56", "--mwh", "192", "--n", "10"]),
-         ("_w48_grid_E192_N10_perfect", "perfect", ["--d0", "106", "--win", "56", "--mwh", "192", "--n", "10"])]
-MAIN = [("_w48_main_persistence", "persistence", ["--d0", "0", "--win", "84"]), ("_w48_main_lear3", "lear3", ["--d0", "0", "--win", "84"])]
+CASES = [("_w48_grid_E192_N10_lear1", "lear1", ["--first-day", "106", "--window", "56", "--storage-mwh", "192", "--n-batteries", "10"]),
+         ("_w48_grid_E192_N10_perfect", "perfect", ["--first-day", "106", "--window", "56", "--storage-mwh", "192", "--n-batteries", "10"])]
+MAIN = [("_w48_main_persistence", "persistence", ["--first-day", "0", "--window", "84"]), ("_w48_main_lear3", "lear3", ["--first-day", "0", "--window", "84"])]
 
 
 def run(tmp, suf, mode, args, days, stored):
     """Rerun the first `days` days of one run into the folder tmp."""
-    cmd = lambda s: [sys.executable, os.path.join(HERE, s), mode, "--suf", suf, "--out", tmp, "--ndays", str(days)] + args
+    cmd = lambda s: [sys.executable, os.path.join(HERE, s), mode, "--run-name", suf, "--out", tmp, "--n-days", str(days)] + args
     if mode == "perfect":                       # perfect owners use the world A of the lear1 owners (stored)
         shutil.copyfile(os.path.join(stored, f"dk1_bench{suf}.pkl"), os.path.join(tmp, f"dk1_bench{suf}.pkl"))
     else:

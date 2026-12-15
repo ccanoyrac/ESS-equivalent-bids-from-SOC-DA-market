@@ -35,7 +35,7 @@ and after the change).
 \begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
 Step & Module and what changed & Results\\\midrule
 1 & \code{m2/system.py}: constants, arguments and variables; keys of the battery dict and of the case dict, renamed
-in every module, script and in the notebook (Section 5) & identical\\
+in every module, script and in the notebook; options of the runs (\code{--run-name}, \code{--first-day}, \dots) (Section 5) & identical\\
 2 & \code{m2/soc_design.py} & next\\
 3--6 & \code{owner.py}, \code{lear.py}, \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
 \bottomrule\end{tabularx}
@@ -101,7 +101,7 @@ command & what it does\\\midrule
 \code{python run_all.py --scope test} & 2 jobs of 12 days: checks the installation (about 1 minute)\\
 \code{python run_all.py --scope full} & the 54 jobs of the report (main + grid); finished jobs are skipped\\
 \code{python run_all.py --summary} & mean $V$, loss, $w'$ and profit per run $\to$ \code{results/summary_w48.csv}\\
-\code{python world_a.py lear1 --suf ... --d0 106 --win 56 --mwh 800 --n 100} & one run of world A by hand (\code{world_b.py}: same options)\\
+\code{python world_a.py lear1 --run-name ... --first-day 106 --window 56 --storage-mwh 800 --n-batteries 100} & one run of world A by hand (\code{world_b.py}: same options)\\
 \code{python figures/make_all.py} & all report figures $\to$ \code{figures/out/}\\
 \code{python tests/test_reproduce.py --stored results --main} & reruns 25 days of 4 runs and compares with the stored files\\
 \code{python docs/build_docs.py} & rebuilds this map and the code listings from the current code\\
@@ -295,6 +295,10 @@ battery \code{pbar}, \code{gbar}, \code{w}, \code{n} & \code{p_charge_max}, \cod
 \code{Dd}, \code{Rd}, \code{gens} & \code{demand_d}, \code{renewables_d}, \code{generators} & \code{day_case}; case key\\
 case \code{dT}, \code{N}; generator \code{Ru}, \code{Rd} & \code{dt}, \code{n_nodes}; \code{ramp_up}, \code{ramp_down} & case and generator dicts\\
 \code{info} \code{k}, \code{K}, \code{cap}, \code{cost} & \code{scale}, \code{thermal_mw}, \code{block_mw}, \code{block_cost} & \code{all_cases}\\
+\midrule
+\code{--suf}, \code{--d0}, \code{--win} & \code{--run-name}, \code{--first-day}, \code{--window} & options of \code{world_a.py} / \code{world_b.py}; \code{run_all.py}, test, README\\
+\code{--mwh}, \code{--n}, \code{--ndays} & \code{--storage-mwh}, \code{--n-batteries}, \code{--n-days} & options (in the code \code{a.storage_mwh}, \code{a.n_batteries}, \code{a.n_days})\\
+\code{X.win}, \code{X.d0}, \code{X.ndays} & \code{X.window}, \code{X.first_day}, \code{X.n_days} & attributes of \code{Experiment}\\
 \bottomrule\end{longtable}
 The comment on the thermal capacity now says what was checked: with 210 MW the SOC optimum sheds no load for storage
 of 192 MWh or more (with 800 MWh, 202 MW would already be enough; with 48 MWh some load is shed even at 210 MW).

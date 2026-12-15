@@ -20,7 +20,7 @@ from m2.soc_design import clear_day, prices_without_storage
 a = arguments(__doc__)
 X = Experiment(a)
 FC = a.mode
-N, nd, D0 = X.N, X.ndays, a.d0
+N, nd, D0 = X.N, X.n_days, a.first_day
 ess = X.cases[0]["ess"]
 wfix = np.array([S["w_account"] for S in ess])                    # accounting values of stored energy
 smax = np.array([S["soc_max"] for S in ess])
@@ -29,7 +29,7 @@ PA = np.zeros((nd, T))                                    # world A's price hist
 s0 = np.zeros(N)                                          # the batteries start empty
 R = [None] * D0
 t0 = time.time()
-ty = X.types if FC in ("lear1", "lear3") else np.full(N, a.win)
+ty = X.types if FC in ("lear1", "lear3") else np.full(N, a.window)
 
 for k in range(nd):
     d = D0 + k
@@ -37,7 +37,7 @@ for k in range(nd):
     Sd = [dict(S, soc_start=float(x)) for S, x in zip(case["ess"], s0)]
 
     # ---- forecasts of tomorrow (f2) and of today (f1), by LEAR window
-    f2 = {W: X.lear.forecast_next(PA, k, W) if (k >= 8 and FC != "persistence") else None for W in (X.windows or [a.win])}
+    f2 = {W: X.lear.forecast_next(PA, k, W) if (k >= 8 and FC != "persistence") else None for W in (X.windows or [a.window])}
     if k == 0:
         f1 = {W: prices_without_storage(case) for W in f2}
     elif FC == "persistence":
@@ -68,5 +68,5 @@ for k in range(nd):
     print(k, X.dates[k], "V %.0f" % r["V"], "w' mean %.1f" % wv.mean(), "%.0fs" % (time.time() - t0), flush=True)
 
 os.makedirs(a.out, exist_ok=True)
-pickle.dump(dict(info=X.info_all, bench=R, FC=FC), open(os.path.join(a.out, f"dk1_bench{a.suf}.pkl"), "wb"))
-print("saved", a.suf, "%.0fs" % (time.time() - t0))
+pickle.dump(dict(info=X.info_all, bench=R, FC=FC), open(os.path.join(a.out, f"dk1_bench{a.run_name}.pkl"), "wb"))
+print("saved", a.run_name, "%.0fs" % (time.time() - t0))

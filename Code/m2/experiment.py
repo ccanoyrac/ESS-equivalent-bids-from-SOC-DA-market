@@ -14,12 +14,12 @@ MODES = ("perfect", "persistence", "lear1", "lear3")
 def arguments(doc):
     ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=MODES, help="owner type")
-    ap.add_argument("--suf", required=True, help="run name, e.g. _w48_main_lear1 (file names use it)")
-    ap.add_argument("--d0", type=int, default=0, help="first day (0 = 1 Oct 2024; the grid starts at 106 = 15 Jan 2025)")
-    ap.add_argument("--win", type=int, default=84, help="LEAR window in days (lear1, perfect, and tomorrow's forecast)")
-    ap.add_argument("--mwh", type=float, default=None, help="total storage (MWh); default 8 MWh per battery")
-    ap.add_argument("--n", type=int, default=100, help="number of batteries")
-    ap.add_argument("--ndays", type=int, default=0, help="simulate only this many days (0 = until 30 Apr 2025)")
+    ap.add_argument("--run-name", required=True, help="run name, e.g. _w48_main_lear1 (the result files are named with it)")
+    ap.add_argument("--first-day", type=int, default=0, help="first day (0 = 1 Oct 2024; the grid starts at 106 = 15 Jan 2025)")
+    ap.add_argument("--window", type=int, default=84, help="LEAR window in days (lear1, perfect, and tomorrow's forecast)")
+    ap.add_argument("--storage-mwh", type=float, default=None, help="total storage (MWh); default 8 MWh per battery")
+    ap.add_argument("--n-batteries", type=int, default=100, help="number of batteries")
+    ap.add_argument("--n-days", type=int, default=0, help="simulate only this many days (0 = until 30 Apr 2025)")
     ap.add_argument("--out", default="results", help="folder of the result files")
     return ap.parse_args()
 
@@ -28,11 +28,11 @@ class Experiment:
     """The system of one run (all days, the days simulated from d0), the LEAR model and each battery's owner type."""
 
     def __init__(self, a):
-        self.mode, self.win, self.d0 = a.mode, a.win, a.d0
-        self.cases_all, self.info_all = all_cases(n_batteries=a.n, total_mwh=a.mwh)
-        self.cases = self.cases_all[a.d0:]
-        self.dates = self.info_all["dates"][a.d0:]
-        self.ndays = a.ndays or len(self.cases)
+        self.mode, self.window, self.first_day = a.mode, a.window, a.first_day
+        self.cases_all, self.info_all = all_cases(n_batteries=a.n_batteries, total_mwh=a.storage_mwh)
+        self.cases = self.cases_all[a.first_day:]
+        self.dates = self.info_all["dates"][a.first_day:]
+        self.n_days = a.n_days or len(self.cases)
         self.N = len(self.cases[0]["ess"])
 
         # LEAR inputs known in advance: demand, renewables and weekday of the simulated days
@@ -41,7 +41,7 @@ class Experiment:
 
         # LEAR window of each battery (0 = no LEAR: persistence or perfect owners)
         if a.mode == "lear1":
-            self.types = np.full(self.N, a.win)
+            self.types = np.full(self.N, a.window)
         elif a.mode == "lear3":
             self.types = np.array([56, 84, 112])[np.arange(self.N) % 3]
         else:

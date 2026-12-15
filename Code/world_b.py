@@ -21,10 +21,10 @@ from m2.hourly_market import evaluate, profit
 
 a = arguments(__doc__)
 X = Experiment(a)
-MODE, WIN = a.mode, a.win
-B = pickle.load(open(os.path.join(a.out, f"dk1_bench{a.suf}.pkl"), "rb"))["bench"][a.d0:]     # world A, one dict per day
+MODE, WIN = a.mode, a.window
+B = pickle.load(open(os.path.join(a.out, f"dk1_bench{a.run_name}.pkl"), "rb"))["bench"][a.first_day:]     # world A, one dict per day
 INFO = dict(X.info_all, dates=X.dates)
-NDAY, N, TYPES = X.ndays, X.N, X.types
+NDAY, N, TYPES = X.n_days, X.N, X.types
 ESS = X.cases[0]["ess"]
 SMAX = np.array([S["soc_max"] for S in ESS])
 W_ = np.array([S["w_account"] for S in ESS])                      # accounting values of stored energy
@@ -113,4 +113,4 @@ for d in range(NDAY):
           "shed %.0f (opt %.0f)" % (H["shed"][-1], b["shed"].sum()), "%.0fs" % (time.time() - t0), flush=True)
     if (d + 1) % 20 == 0 or d == NDAY - 1:                # save every 20 days and at the end
         pickle.dump(dict(H=H, MODE=MODE, ERR=ERR, TYPES=TYPES, info=INFO, ndone=d + 1),
-                    open(os.path.join(a.out, f"dk1_{MODE}{a.suf}.pkl"), "wb"))
+                    open(os.path.join(a.out, f"dk1_{MODE}{a.run_name}.pkl"), "wb"))

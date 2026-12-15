@@ -4,7 +4,7 @@ numbers and the page numbers). Text is LaTeX; \code{...} prints code names. Upda
 Entry: id, title, target, what, inp, out, called, model, steps (list), vars (list of (name, meaning, symbol)).
 target = ("f", file, function | Class | Class.method)  or  ("b", file, first-line regex, last-line regex | None).
 """
-VERSION = "v4, code review step 1 (names of system.py), 15 Dec 2026"
+VERSION = "v4, code review step 1 (system.py, run options), 15 Dec 2026"
 
 TITLE_LISTINGS = r"""
 \begin{titlepage}
@@ -70,7 +70,7 @@ GLOSSARY = [
     (r"$\psi$, VOLL", r"\code{PSI}, \code{VOLL}", r"real-time premium (10 EUR/MWh); value of lost load = price cap (1000 EUR/MWh)"),
     (r"$\delta$", r"\code{DELTA}; \code{dl} in \code{end_value}", r"price spread of the planned block (0.01 EUR/MWh); 1\,\% of $\bar s$"),
     (r"$SW,\ V,\ \Delta SW$", r"\code{SW}, \code{V}, \code{dSW}", r"welfare of the day, value of storage, loss of world B"),
-    (r"$W$", r"\code{W}, \code{win}, \code{TYPES}", r"LEAR training window (days); window of each owner (0 = no LEAR)"),
+    (r"$W$", r"\code{W}, \code{window}, \code{TYPES}", r"LEAR training window (days); window of each owner (0 = no LEAR)"),
 ]
 
 # files whose functions must all have an entry
@@ -111,11 +111,11 @@ add(id="ra_main", title="\\_\\_main\\_\\_ (run\\_all)", target=("b", "run_all.py
     inp=r"\code{--scope}, \code{--workers}, \code{--summary}", called="the user")
 
 add(id="ex_args", title="arguments(doc)", target=("b", "m2/experiment.py", r"^MODES = ", r"return ap.parse_args"),
-    what=r"Owner types and the options of \code{world_a.py} and \code{world_b.py}.",
-    inp="command line", out=r"\code{a}: mode, suf, d0, win, mwh, n, ndays, out", called=r"\code{world_a.py}, \code{world_b.py}")
+    what=r"Owner types and the options of \code{world_a.py} and \code{world_b.py}: \code{--run-name}, \code{--first-day}, \code{--window}, \code{--storage-mwh}, \code{--n-batteries}, \code{--n-days}, \code{--out}.",
+    inp="command line", out=r"\code{a}: mode, run\_name, first\_day, window, storage\_mwh, n\_batteries, n\_days, out", called=r"\code{world_a.py}, \code{world_b.py}")
 add(id="ex_exp", title="Experiment (class)", target=("f", "m2/experiment.py", "Experiment"),
     what="The system of one run: all daily cases, the days simulated from $d_0$, the LEAR model and the LEAR window of each battery.",
-    inp=r"\code{a} (options)", out=r"\code{cases_all}, \code{cases}, \code{dates}, \code{ndays}, \code{N}, \code{lear}, \code{types}, \code{windows}",
+    inp=r"\code{a} (options)", out=r"\code{cases_all}, \code{cases}, \code{dates}, \code{n_days}, \code{N}, \code{lear}, \code{types}, \code{windows}",
     called=r"\code{world_a.py}, \code{world_b.py}", model=r"owner type $k(e)$, window $W_k$",
     steps=[r"cases of every day (\code{all_cases}); keep those from $d_0$",
            r"LEAR object with demand, renewables and weekday of the simulated days",

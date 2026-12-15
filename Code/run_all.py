@@ -27,13 +27,13 @@ N_GRID = [1, 10, 30, 100, 200]                            # number of batteries
 def jobs(scope):
     """(run name, owner type, arguments)"""
     if scope == "test":
-        return [(f"_test_{m}", m, ["--d0", "106", "--win", "56", "--mwh", "192", "--n", "10", "--ndays", "12"]) for m in ("lear1", "perfect")]
+        return [(f"_test_{m}", m, ["--first-day", "106", "--window", "56", "--storage-mwh", "192", "--n-batteries", "10", "--n-days", "12"]) for m in ("lear1", "perfect")]
 
-    J = [(f"_w48_main_{m}", m, ["--d0", "0", "--win", "84"]) for m in ("lear1", "lear3", "persistence", "perfect")]   # 800 MWh, 100 batteries
+    J = [(f"_w48_main_{m}", m, ["--first-day", "0", "--window", "84"]) for m in ("lear1", "lear3", "persistence", "perfect")]   # 800 MWh, 100 batteries
     for E in sorted(E_GRID, reverse=True):                                   # largest first: the longest jobs start early
         for N in sorted(N_GRID, reverse=True):
             for m in ("lear1", "perfect"):
-                J.append((f"_w48_grid_E{E}_N{N}_{m}", m, ["--d0", "106", "--win", "56", "--mwh", str(E), "--n", str(N)]))
+                J.append((f"_w48_grid_E{E}_N{N}_{m}", m, ["--first-day", "106", "--window", "56", "--storage-mwh", str(E), "--n-batteries", str(N)]))
     return J
 
 
@@ -58,7 +58,7 @@ def run(job):
             A_DONE[suf].set()
         return suf, "skipped", 0.0
 
-    cmd = lambda script: [sys.executable, os.path.join(HERE, script), mode, "--suf", suf, "--out", OUT] + args
+    cmd = lambda script: [sys.executable, os.path.join(HERE, script), mode, "--run-name", suf, "--out", OUT] + args
     env = dict(os.environ, **ENV)
     t0 = time.time()
 
@@ -93,7 +93,7 @@ def summary():
         dS, V = np.array(H["dSW"][k]), np.array(H["V"][k])
         opt = dict(zip(args[::2], args[1::2]))
 
-        rows.append(dict(run=suf.strip("_"), mode=mode, days=n, E=opt.get("--mwh", "800"), N=opt.get("--n", "100"),
+        rows.append(dict(run=suf.strip("_"), mode=mode, days=n, E=opt.get("--storage-mwh", "800"), N=opt.get("--n-batteries", "100"),
                          V_A=V.mean(), loss_B=dS.mean(), loss_pct=100 * dS.sum() / max(V.sum(), 1.0),
                          wA=np.mean([r["w48"].mean() for r in A[k]]), wB=np.mean([w.mean() for w in H.get("w48", [np.nan])]),
                          profit_B=np.mean([p.sum() for p in H["prof"][k]])))
