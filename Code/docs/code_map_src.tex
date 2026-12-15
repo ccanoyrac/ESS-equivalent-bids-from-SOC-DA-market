@@ -1,0 +1,305 @@
+%%PREAMBLE%%
+% Source of the code map. build_docs.py replaces the placeholders L:id and F:id (in double angle brackets) by the
+% listings_meta.py, so the line numbers always match the code.
+\fancyfoot[R]{\small Code map, %%VERSION%% \quad\textbf{\thepage}}
+\newcommand{\step}[1]{\textbf{\color{navy}#1}}
+\newcommand{\lns}[1]{{\color{gray}\scriptsize(#1)}}
+\newcolumntype{M}{>{\raggedright\arraybackslash}p{11.6cm}}
+\newcolumntype{C}{>{\raggedright\arraybackslash\small}p{11.6cm}}
+\renewcommand{\arraystretch}{1.25}
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Code map of the M2 experiments\par}\vspace{3pt}
+{\large model and code side by side: \code{Code/} of the thesis repository\par}\vspace{3pt}
+{15 December 2026 \quad (branch \code{code-review-system}, step 1 of the code review)\par}
+\end{center}
+\tableofcontents
+\bigskip
+\textbf{How to read it.} Section 3 takes one simulated day and puts, for every part of the model, the mathematics on
+the left and the code that carries it out on the right, step by step on the same row, with the lines of the file. Each
+part ends with the functions and variables involved. The listing of every function (what it does, its steps, its
+code) is in the companion document \emph{Code listings}. Both documents are generated from the code by
+\code{Code/docs/build_docs.py}, so their line numbers are those of the current files.
+
+\section{What the code does}
+The code compares, on the scaled DK1 system (1 Oct 2024 -- 30 Apr 2025), the SOC design (\textbf{world A}: the ISO
+clears each day with the batteries' state of charge inside the problem) with the existing hourly market
+(\textbf{world B}: each battery bids hour by hour from its own forecast). Days are chained, and every battery computes
+its own end value $w'$ from a 48-hour plan. The owner types are \emph{perfect} (today's optimal prices), \emph{persistence}
+(yesterday's prices), \emph{lear1} (one LEAR model) and \emph{lear3} (three LEAR models with different windows).
+
+\textbf{Code review.} The code is being reviewed module by module so that every name is readable. Results must stay
+identical bit by bit after every step (checked by rerunning world A and B of a grid run and of two main runs before
+and after the change).
+
+\begin{tabularx}{\linewidth}{@{}lXl@{}}\toprule
+Step & Module and what changed & Results\\\midrule
+1 & \code{m2/system.py}: constants, arguments and variables; keys of the battery dict and of the case dict, renamed
+in every module, script and in the notebook (Section 5) & identical\\
+2 & \code{m2/soc_design.py} & next\\
+3--6 & \code{owner.py}, \code{lear.py}, \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
+\bottomrule\end{tabularx}
+
+\section{Folder structure and how the parts connect}
+{\footnotesize\begin{verbatim}
+Code/
+  m2/                     library
+    __init__.py           constants: T = 24, DT = 1, VOLL = 1000, PSI = 10, ERR = 0.02, DELTA = 0.01
+    system.py             DK1 data, thermal supply curve, batteries, one case per day
+    soc_design.py         world A: the ISO's SOC linear programme; prices without storage
+    owner.py              each battery: 48-hour plan, end value w', hourly bids
+    lear.py               LEAR forecasts (today, and directly tomorrow)
+    hourly_market.py      world B: hourly clearing, real-time repair and redispatch, welfare, profit
+    experiment.py         command-line options, the system of one run, owner types, forecast error
+  world_a.py              one run of world A -> results/dk1_bench<suf>.pkl
+  world_b.py              one run of world B -> results/dk1_<type><suf>.pkl
+  run_all.py              all runs in parallel + summary table (results/summary_w48.csv)
+  figures/                common.py, offers.py, fig_*.py (one per group of report figures), make_all.py
+  timing/                 time_clearing.py, time_lear.py   (Section 7.5 of the report)
+  tests/test_reproduce.py
+  notebooks/m2_experiments.ipynb
+  docs/                   build_docs.py, listings_meta.py, code_map_src.tex -> docs/out/*.pdf
+  results/                (not in git) result files and caches
+\end{verbatim}}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[font=\small, box/.style={draw, rounded corners=2pt, align=center, minimum height=1.0cm, text width=3.3cm, fill=#1},
+  box/.default=white, arr/.style={-{Stealth[length=2mm]}, thick, gray!70!black}]
+\node[box=gray!10] (run) at (0,0) {\code{run_all.py}\\\scriptsize jobs, run, summary};
+\node[box=blue!8] (wa) at (-5,-1.8) {\code{world_a.py}\\\scriptsize SOC design, days chained};
+\node[box=red!8] (wb) at (5,-1.8) {\code{world_b.py}\\\scriptsize hourly market, days chained};
+\node[box=yellow!15, text width=3.6cm] (res) at (0,-1.8) {\code{results/}\\\scriptsize\code{dk1_bench<suf>.pkl}\\\code{dk1_<type><suf>.pkl}};
+\node[box=blue!8] (sd) at (-5,-3.9) {\code{soc_design.py}\\\scriptsize solve, clear\_day, prices\_without\_storage};
+\node[box=green!8] (ow) at (0,-3.9) {\code{owner.py}\\\scriptsize self\_schedule, end\_value, hourly\_bids};
+\node[box=red!8] (hm) at (5,-3.9) {\code{hourly_market.py}\\\scriptsize clear\_day, repair, evaluate, profit};
+\node[box] (ex) at (-5,-5.9) {\code{experiment.py}\\\scriptsize arguments, Experiment, noisy};
+\node[box] (sy) at (0,-5.9) {\code{system.py}\\\scriptsize load\_daily\_profiles, build\_fleet, day\_case, all\_cases};
+\node[box=green!8] (le) at (5,-5.9) {\code{lear.py}\\\scriptsize Lear.forecast, Lear.forecast\_next};
+\node[box=gray!10] (dat) at (0,-7.8) {\code{Data/dk1/*.csv}};
+\node[box=gray!10] (fig) at (5,-7.8) {\code{figures/}, \code{timing/}, \code{tests/}\\\scriptsize read results, reuse m2};
+\draw[arr] (run) -- (wa); \draw[arr] (run) -- (wb);
+\draw[arr] (wa) -- node[above,font=\scriptsize]{writes} (res); \draw[arr] (res) -- node[above,font=\scriptsize]{reads A} (wb);
+\draw[arr] (wa) -- (sd); \draw[arr] (wa) -- (ow); \draw[arr] (wb) -- (ow); \draw[arr] (wb) -- (hm);
+\draw[arr] (wa.west) to[bend right=25] (ex.west); \draw[arr] (wb.east) to[bend left=35] (le.east);
+\draw[arr] (ex) -- (sy); \draw[arr] (ex) to[bend right=20] (le); \draw[arr] (dat) -- (sy);
+\end{tikzpicture}
+\caption{Modules and scripts. \code{run_all.py} starts, for every job, \code{world_a.py} and then \code{world_b.py},
+which reads world A's result file. Both use \code{experiment.py} (options, system, LEAR, owner types); world A uses the
+SOC programme, world B the hourly market; both use the owners' functions.}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}\toprule
+run & days & storage, batteries & owner types\\\midrule
+main \code{_w48_main_<type>} & 1 Oct -- 30 Apr (212), last 100 evaluated & 800 MWh, 100 & perfect, persistence, lear1 ($W=84$), lear3 (56/84/112)\\
+grid \code{_w48_grid_E<E>_N<N>_<type>} & from 15 Jan (day 106), last 50 evaluated & $E\in\{48,\dots,1600\}$, $N\in\{1,\dots,200\}$ & lear1 ($W=56$), perfect\\
+\bottomrule\end{tabularx}
+
+Perfect-price owners compute $w'$ exactly like the lear1 owners, so they share the lear1 world A (\code{run_all.py} copies it).
+
+\begin{tabularx}{\linewidth}{@{}p{7.2cm}X@{}}\toprule
+command & what it does\\\midrule
+\code{python run_all.py --scope test} & 2 jobs of 12 days: checks the installation (about 1 minute)\\
+\code{python run_all.py --scope full} & the 54 jobs of the report (main + grid); finished jobs are skipped\\
+\code{python run_all.py --summary} & mean $V$, loss, $w'$ and profit per run $\to$ \code{results/summary_w48.csv}\\
+\code{python world_a.py lear1 --suf ... --d0 106 --win 56 --mwh 800 --n 100} & one run of world A by hand (\code{world_b.py}: same options)\\
+\code{python figures/make_all.py} & all report figures $\to$ \code{figures/out/}\\
+\code{python tests/test_reproduce.py --stored results --main} & reruns 25 days of 4 runs and compares with the stored files\\
+\code{python docs/build_docs.py} & rebuilds this map and the code listings from the current code\\
+\bottomrule\end{tabularx}
+
+% =====================================================================================================================
+\begin{landscape}
+\section{One simulated day: model and code side by side}
+Every table has the model on the left and the code on the right, one step per row; grey numbers are lines of the file
+named in the heading. Notation as in the report; the glossary of the code listings maps every symbol to its code name.
+
+\subsection{World A: \code{world_a.py}}
+\begin{longtable}{@{}p{0.5cm}MC@{}}\toprule
+& \textbf{Model} & \textbf{Code} (\code{world_a.py}; library functions in their module)\\\midrule\endhead
+0 & Options of the run; for every battery its accounting value $\bar w_e$ and capacity $\bar s_e$; all batteries start empty. &
+\step{Setup} \lns{<<L:wa_setup>>}\newline \code{X = Experiment(a)}: cases, LEAR, owner types; \code{wfix} $=\bar w_e$, \code{smax}; \code{PA = zeros(nd, 24)} (world A's prices), \code{s0 = zeros(N)}\\
+1 & \textbf{Data of day $d$:} demand $D_t$, renewables $R_t$; thermal blocks $(c_j,\bar q_j)$; for every battery $a_e,b_e,\gamma_e,\varepsilon_e,\zeta_e,\bar s_e,\bar p_e,\bar g_e$, and its start energy $s_{e,0}$ = its end energy of day $d-1$ in world A. &
+\step{Start of day $k$} (calendar day $d=d_0+k$)\newline \code{case = X.cases_all[d]}; \code{Sd = [dict(S, soc_start=s0[e])]}\\
+2 & \textbf{Forecasts of the owner types} for today $\hat\lambda^W_d$ and tomorrow $\hat\lambda^W_{d+1}$, by LEAR window $W$: day 0 $\lambda^{\text{no}}$; persistence $\lambda^\star_{d-1}$; LEAR on world A's history (Section 3.4). &
+\step{Forecasts by window}\newline \code{f2[W] = X.lear.forecast_next(PA, k, W)} from day 8 (not persistence)\newline \code{f1[W]}: day 0 \code{prices_without_storage(case)}; persistence \code{PA[k-1]}; else \code{X.lear.forecast(PA, k, W)}\\
+3 & \textbf{Own forecasts} $f^1_{et}=\hat\lambda^{W(e)}_{dt}(1+u_{et})$, $u_{et}\sim U(-2\%,2\%)$; likewise $f^2_e$. &
+\code{F1[e] = noisy(f1[ty[e]], [11,k,e])}; \code{F2[e] = noisy(f2 or f1, [13,k,e])}\\
+4 & \textbf{End value} $w'_e$ of every battery from $(f^1_e,f^2_e)$ (Section 3.2); last day $w'_e=\bar w_e$. &
+\code{wv[e] = end_value(Sd[e], F1[e], F2[e])}; last day \code{wfix}\\
+5 & \textbf{The ISO clears the day} (one LP):
+\[\min \sum_{t=1}^{24}\Big[\sum_j c_jq_{jt}+\mathrm{VOLL}\,x_t+\sum_e(\varepsilon_ep_{et}+\zeta_eg_{et})\Big]-\sum_e w'_es_{e,24}\]
+s.t.\ $\sum_j q_{jt}+r_t+\sum_e(g_{et}-p_{et})+x_t=D_t\ [\lambda^\star_t]$,\quad $s_{et}=\gamma_es_{e,t-1}+a_ep_{et}-b_eg_{et}$,\newline
+$\underline s_e\le s_{et}\le\bar s_e$, $0\le p_{et}\le\bar p_e$, $0\le g_{et}\le\bar g_e$, $0\le q_{jt}\le\bar q_j$, $0\le r_t\le R_t$, $x_t\ge0$. &
+\step{ISO} \code{r = clear_day(case, s0, wv)} \lns{soc\_design <<L:sd_clear>>}\newline
+\code{with_shedding} (block at VOLL) $\to$ \code{solve} \lns{<<L:sd_solve>>}: balance rows (dual = \code{prices} \lns{<<L:sd_prices>>}), SOC rows with \code{eta_charge}, \code{inv_eta_discharge}, \code{retention}, \code{soc_min}, \code{soc_max}; cost $-$\code{w_account} on $s_{eT}$\newline \code{r['lam0'] = prices_without_storage(case)}\\
+6 & \textbf{Welfare with the fixed $\bar w_e$} (the sum over chained days telescopes):\newline
+$SW^A_d=-\mathrm{cost}^\star_d+\sum_e\bar w_e(s^\star_{e,24}-s_{e,0})$,\quad $V_d=SW^A_d-SW^{\text{no}}_d$. &
+\code{sT = clip(r['s'][:, -1], 0, smax)}; \code{r['SW'] -= (wv - wfix)(sT - s0)}; \code{r['V'] = r['SW'] - r['SWno']}\\
+7 & Each battery starts day $d+1$ with $s^\star_{e,24}$. & \code{R.append(r)}; \code{PA[k] = r['lam']}; \code{s0 = sT}\\
+& \textbf{Output} & \code{results/dk1_bench<suf>.pkl} with \code{info}, \code{bench = R}, \code{FC} \lns{<<L:wa_save>>}\\
+\bottomrule\end{longtable}
+
+\subsection{The end value $w'$: \code{m2/owner.py}, \code{end_value} \lns{<<L:ow_end>>}}
+\begin{longtable}{@{}p{0.5cm}MC@{}}\toprule
+& \textbf{Model} & \textbf{Code}\\\midrule\endhead
+1 & Inputs: battery data, start energy $s_0$, the owner's forecasts $f^1$ (today) and $f^2$ (tomorrow). &
+\code{S, f1, f2}; \code{wfix = S['w_account']}; \code{S = dict(S, w_account=0)} (no value at hour 48)\\
+2 & \textbf{48-hour plan}, no value for energy left at hour 48:
+$\min\sum_{t=1}^{48}(\varepsilon+f_t)p_t+(\zeta-f_t)g_t$, $f=(f^1,f^2)$ $\Rightarrow$ planned energy at midnight $s_{24}$. &
+\code{res = self_schedule(S, [f1, f2], 48)} \lns{<<L:ow_self>>}; if it fails: return \code{wfix}\newline \code{s24 = res.x[2*2*T + T-1]}; \code{dl = 0.01 * soc_max}\\
+3 & \textbf{Value of tomorrow} from $x$ MWh: $C(x)=\min\sum_{t=1}^{24}(\varepsilon+f^2_t)p_t+(\zeta-f^2_t)g_t$, start energy $x$. &
+\code{cost(x0) = self_schedule(dict(S, soc_start=x0), f2, 24).fun}; \code{c0 = cost(s24)}\\
+4 & \textbf{One MWh more / less} at midnight ($\delta=1\%\,\bar s$): $w^+=\frac{C(s_{24})-C(s_{24}+\delta)}{\delta}$, $w^-=\frac{C(s_{24}-\delta)-C(s_{24})}{\delta}$. &
+\code{add = (c0 - cost(s24+dl))/dl * retention}; \code{rem = (cost(s24-dl) - c0)/dl * retention}\\
+5 & $w'=\tfrac12(w^++w^-)$, limited to $[0,\mathrm{VOLL}]$. $C$ is convex and decreasing, so $w^+\le w^-$; any value in $[w^+,w^-]$ keeps today's part of the plan optimal, and $w'$ takes the middle. &
+\code{return clip(0.5*(add + rem), 0, VOLL)}\\
+\bottomrule\end{longtable}
+
+\subsection{The hourly bids: \code{m2/owner.py}, \code{hourly_bids} \lns{<<L:ow_hb>>}}
+\begin{longtable}{@{}p{0.5cm}MC@{}}\toprule
+& \textbf{Model} & \textbf{Code}\\\midrule\endhead
+1 & \textbf{Plan at the forecast} (price taker) with end value $w'$:
+$\min\sum_t(\varepsilon+\hat\lambda_t)p_t+(\zeta-\hat\lambda_t)g_t-w's_{24}$ $\Rightarrow$ plan $p^0_t,g^0_t,s^0_t$. &
+\code{_bid(S, f)} \lns{<<L:ow_bid>>}: \code{self_schedule(S, f, 24)} with \code{S['w_account']} $=w'$\\
+2 & \textbf{Multipliers that support the plan} (Prop.\ 5): $\pi_{24}=w'$, $\pi_t=\gamma(\pi_{t+1}-\nu^\uparrow_{t+1}+\nu^\downarrow_{t+1})$; $\nu^\uparrow_t>0$ only where the upper SOC limit binds, $\nu^\downarrow_t$ the lower; each hour no / full / partial charge gives $u_t\le$, $\ge$, $=\hat\lambda_t$ (likewise $c_t$). &
+\code{_polyhedron(S, f, p, g, s)} \lns{<<L:ow_poly>>}: rows of the polyhedron, binding limits \code{U}, \code{L}\\
+3 & Range of every $\pi_t$ over the polyhedron. & \code{_pi_range(poly)} \lns{<<L:ow_range>>}: $2T$ LPs; widened by $10^{-5}$ if needed\\
+4 & \textbf{Pre-limit vertex}: $\pi_1=\bar\pi_1$, $\pi_t=\mathrm{clip}(\pi_{t-1}/\gamma,\underline\pi_t,\bar\pi_t)$; jumps taken by $\nu^\uparrow$ or $\nu^\downarrow$. &
+\code{_prelimit(poly, retention)} \lns{<<L:ow_pre>>} $\to$ \code{pi, nu_up, nu_lo}\\
+5 & \textbf{Bid prices}: buy at most at $u_t=a(\pi_t-\nu^\uparrow_t)-\varepsilon$, sell at least at $c_t=\zeta+b(\pi_t+\nu^\downarrow_t)$. &
+\code{u = eta_charge*(pi - nu_up) - wear_charge}; \code{c = wear_discharge + inv_eta_discharge*(pi + nu_lo)}\\
+6 & \textbf{Blocks}: charge $p^0_t$ at $u_t+\delta$, discharge $g^0_t$ at $c_t-\delta$ ($\delta=0.01$). &
+\code{blocks = dict(charge=[(u+DELTA, p0)], discharge=[(c-DELTA, g0)])}; retries with a $10^{-3}$ jitter\\
+\bottomrule\end{longtable}
+
+\subsection{The LEAR forecasts: \code{m2/lear.py}}
+\begin{longtable}{@{}p{0.5cm}MC@{}}\toprule
+& \textbf{Model} & \textbf{Code}\\\midrule\endhead
+1 & Goal: the 24 prices $\lambda_{d,h}$ of day $d$ from prices up to $d-1$ and the demand and renewables of day $d$ (known). &
+\code{Lear(demand, renewables, weekday)} \lns{<<L:le_in>>}; price history \code{P} of the owner's world\\
+2 & \textbf{Training days}: the last $W$ days $j\in[d-W,d-1]$, refitted every day; fewer than 14: yesterday's price. &
+\code{forecast} \lns{<<L:le_fc>>}: \code{days = max(7, d-W) .. d-1}; \code{forecast_next} \lns{<<L:le_fn>>}: up to $d-2$, targets $j+1$\\
+3 & \textbf{Transform}: $\tilde p=\mathrm{asinh}((p-m)/\mathrm{MAD})$ with the median and MAD of the window. &
+\code{_fit_predict} \lns{<<L:le_fp>>}: \code{med}, \code{mad}, \code{Pt = arcsinh((P-med)/mad)}\\
+4 & \textbf{Inputs} $x_d=(\tilde p_{d-1},\tilde p_{d-2},\tilde p_{d-7},\min/\max\tilde p_{d-1},D_d,R_d,\text{weekday}_d)$ (129, weekday as 7 dummies); tomorrow: $\tilde p_{d-6}$ and the data of $d+1$. Standardised. &
+\code{_x(Pt, j)}, \code{_x_next(Pt, j)}; \code{StandardScaler}\\
+5 & \textbf{One LASSO per hour}: $\min\frac1{2n}\sum_j(\tilde p_{j,h}-\beta_{0h}-\beta_h^\top x_j)^2+\alpha_h\|\beta_h\|_1$, $\alpha_h$ by 5-fold CV over 20 values. &
+\code{_fit_hour(X, y, xq)} \lns{<<L:le_fit>>}: \code{LassoCV(cv=5, alphas=20, max_iter=3000, random_state=0)}\\
+6 & \textbf{Forecast}: $\hat\lambda_{d,h}=m+\mathrm{MAD}\sinh(\hat\beta_{0h}+\hat\beta_h^\top x_d)$, limited to $[0,\mathrm{VOLL}]$. &
+\code{clip(sinh(y)*mad + med, 0, VOLL)}\\
+\bottomrule\end{longtable}
+
+\subsection{World B: \code{world_b.py}}
+\begin{longtable}{@{}p{0.5cm}MC@{}}\toprule
+& \textbf{Model} & \textbf{Code} (\code{world_b.py}; library functions in their module)\\\midrule\endhead
+0 & World A of the same run; owners start where the ISO starts. &
+\step{Setup} \lns{<<L:wb_setup>>}\newline \code{B} = world A's days; \code{TYPES}; \code{P = zeros(NDAY, 24)}; results \code{H}; \code{S0}\\
+1 & Data of day $d$ as in world A; each battery starts with its own end energy of day $d-1$ in world B. &
+\step{Start of day $d$} \lns{<<L:wb_loop1>>}\newline \code{case} = copy of today's case with \code{soc_start = S0}; \code{b = B[d]}\\
+2 & \textbf{Forecasts by type}: perfect $\lambda^\star_d$ (tomorrow: LEAR on world A's prices); persistence $\lambda^B_{d-1}$; LEAR with window $W_k$ on world B's prices. &
+\code{fc[0] = b['lam']}, \code{fcn[0] = forecast_next(LA)}; persistence \code{fc[0] = P[d-1]}; LEAR \code{fc[W] = X.lear.forecast(P, d, W)}, \code{fcn[W] = forecast_next}\\
+3 & \textbf{Own forecasts} $\hat\lambda_{et}=\hat\lambda^{k(e)}_t(1+u_{et})$ and end value $w'_e$ (Section 3.2; perfect: from LEAR on world A). &
+\code{F[e] = noisy(..., [11,d,e], jitter)}; \code{F2[e]}; \code{wv[e] = end_value(S, Fw[e], F2[e])}; \code{ESSb} = batteries with \code{w_account = wv}\\
+4 & \textbf{Plan and bid prices} (Section 3.3). & \code{bl[e] = hourly_bids(ESSb[e], F[e], e, d)}\\
+5 & \textbf{Hourly market}, each hour on its own:
+$\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_jq_j+r+\sum_e(g_e-p_e)+x=D_t\ [\lambda^B_t]$, $0\le p_e\le p^0_{et}$, $0\le g_e\le g^0_{et}$. &
+\step{Market} \lns{<<L:wb_loop2>>} \code{out = evaluate(case, blocks)} \lns{hourly\_market <<L:hm_eval>>}\newline \code{clear_day} \lns{<<L:hm_day>>} $\to$ 24 $\times$ \code{_clear_hour} \lns{<<L:hm_hour>>}; \code{P[d] = lam}\\
+6 & \textbf{Real time}: each battery delivers the SOC-feasible schedule closest to what it sold; missing energy bought from the generators at their offer $+\psi$ or shed at VOLL; extra energy spilled. &
+\code{repair} \lns{<<L:hm_rep>>} for every battery, \code{_redispatch} \lns{<<L:hm_red>>} for every hour\\
+7 & \textbf{Welfare and loss}: $SW^B_d$ with the fixed $\bar w_e$ as in world A; $\Delta SW_d=SW^A_d-SW^B_d$; reported loss $\sum_d\Delta SW_d/\sum_dV_d$ over the evaluation days. &
+\code{pr[e] = profit(...)} \lns{<<L:hm_prof>>}; \code{SWd = SW - W_ * S0}; \code{dSW = b['SW'] - SWd}\\
+8 & Each battery starts day $d+1$ with its real end energy. & \code{S0 = sT}; store in \code{H}; save \code{dk1_<type><suf>.pkl} every 20 days and at the end\\
+\bottomrule\end{longtable}
+\end{landscape}
+
+\section{Functions and variables}
+\subsection{World A}
+\begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
+\code{clear_day(case, s0, w)} & soc\_design <<L:sd_clear>> & copy of the case with start energies \code{s0} and end values \code{w}; SOC LP and the LP without storage; returns lam, SW, V, SWno, p, g, s, shed, s0\\
+\code{solve(case)} & <<L:sd_solve>> & builds and solves the SOC LP; rows in the original order: balance, bus angle, ramps (never binding), SOC rows\\
+\code{prices(res, case)} & <<L:sd_prices>> & $\lambda^\star_t=-$ dual of the balance of hour $t$\\
+\code{with_shedding(case)} & <<L:sd_shed>> & adds a block at VOLL with twice the peak demand\\
+\code{prices_without_storage} & <<L:sd_nostor>> & prices of the day without batteries (day-0 forecast; stored as \code{lam0})\\
+\code{PA} & world\_a & world A's price history (days $\times$ 24), input of LEAR\\
+\code{s0}, \code{sT} & world\_a & energy of each battery at the start / end of the day (MWh)\\
+\code{wv}, \code{wfix} & world\_a & $w'_e$ sent today; accounting value $\bar w_e$\\
+\code{ty}, \code{f1}, \code{f2}, \code{F1}, \code{F2} & world\_a & window of each owner; common forecasts of today / tomorrow by window; each owner's own forecasts\\
+\code{r['SW']}, \code{r['SW_w48']}, \code{r['V']} & world\_a & welfare with $\bar w$; with $w'$ (as solved); value of storage\\
+\bottomrule\end{tabularx}
+
+\subsection{World B}
+\begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
+\code{evaluate(case, blocks)} & hourly\_market <<L:hm_eval>> & day-ahead clearing, repair of every battery, redispatch of every hour, welfare components\\
+\code{clear_day} / \code{_clear_hour} & <<L:hm_day>> / <<L:hm_hour>> & every hour on its own; price = dual of the balance row\\
+\code{repair(S, p_da, g_da)} & <<L:hm_rep>> & SOC-feasible schedule closest (L1) to what was sold; MWh not delivered\\
+\code{_redispatch(...)} & <<L:hm_red>> & generators move at cost $\pm\psi$; shortfall shed at VOLL; surplus spilled\\
+\code{profit(...)} & <<L:hm_prof>> & price $\times$ what the battery did $-\ \psi\times$ deviation $-$ wear $+\ \bar w\times$ energy kept\\
+\code{hourly_bids(S, f, e, d)} & owner <<L:ow_hb>> & plan with \code{S['w_account']} $=w'$, pre-limit multipliers, prices $u, c$, planned blocks\\
+\code{P}, \code{H} & world\_b & world B's price history; results, one list entry per day\\
+\code{S0}, \code{SMAX}, \code{W_} & world\_b & start energies in world B; capacities; accounting values $\bar w_e$\\
+\code{fc}, \code{fcn}, \code{F}, \code{F2}, \code{Fw} & world\_b & common forecasts by type; own forecast of today, of tomorrow; forecast used for $w'$\\
+\code{dSW} & world\_b & loss of the day: world A's welfare minus world B's\\
+\bottomrule\end{tabularx}
+
+\subsection{End value, bids and LEAR}
+\begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
+\code{self_schedule(S, lam, T, dT)} & owner <<L:ow_self>> & the battery's plan at prices \code{lam}; variables $[p, g, s]$\\
+\code{end_value(S, f1, f2)} & <<L:ow_end>> & $w'=(w^++w^-)/2$; \code{s24}, \code{dl}, \code{cost(x0)}, \code{add} ($w^+$), \code{rem} ($w^-$)\\
+\code{_polyhedron}, \code{_pi_range}, \code{_prelimit}, \code{_bid} & <<L:ow_poly>>, <<L:ow_range>>, <<L:ow_pre>>, <<L:ow_bid>> & multipliers that support the plan, their range, the pre-limit vertex, the prices $u, c$\\
+\code{Lear(demand, renewables, weekday)} & lear <<L:le_in>> & inputs known for every day of the run; \code{_x}, \code{_x_next}\\
+\code{forecast}, \code{forecast_next} & <<L:le_fc>>, <<L:le_fn>> & today's prices; tomorrow's, made on day $d$\\
+\code{_fit_predict}, \code{_fit_hour} & <<L:le_fp>>, <<L:le_fit>> & transform, standardisation, 24 LASSO fits, back-transform\\
+\bottomrule\end{tabularx}
+
+\subsection{System, options and launcher}
+\begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
+\code{load_daily_profiles()} & system <<L:sy_load>> & days of 24 values: scaled demand and renewables (mean demand 200 MW); returns \code{days}, \code{scale}\\
+\code{build_fleet(...)} & <<L:sy_fleet>> & 100 thermal blocks (\code{block_mw}, \code{block_cost}); batteries of 2 h with random \code{eta_charge}, \code{inv_eta_discharge}, \code{w_account}, wear (seed 1)\\
+\code{day_case}, \code{all_cases} & <<L:sy_case>>, <<L:sy_all>> & one case per day (keys \code{T}, \code{dt}, \code{n_nodes}, \code{D}, \code{generators}, \code{ess}); \code{info} = scale, thermal\_mw, blocks, dates\\
+\code{arguments}, \code{Experiment}, \code{noisy} & experiment <<L:ex_args>>, <<L:ex_exp>>, <<L:ex_noisy>> & options; the system, LEAR object and owner types of a run; own forecast $\times(1+U(-2\%,2\%))$\\
+\code{jobs}, \code{run}, \code{summary} & run\_all <<L:ra_jobs>>, <<L:ra_run>>, <<L:ra_sum>> & the runs; world A then B per job; table of results\\
+\bottomrule\end{tabularx}
+
+\section{Figures, timing and test}
+\begin{tabularx}{\linewidth}{@{}p{4.4cm}p{3.4cm}X@{}}\toprule script & report figure & what it reads / does\\\midrule
+\code{fig_system.py} & 1, 2, 2a, 2c, 3f & DK1 data (\code{m2.system}) only\\
+\code{fig_lear.py} & 3a--3e & main lear1 run; refits LEAR on 5 March 2025 and on 20 days (cache \code{lear_selection.pkl})\\
+\code{fig_main.py} & 4, 4b, 4c & the four main runs; grid runs with 100 batteries\\
+\code{fig_coordination.py} & 5, 6 & main runs; offer prices of 5 March (\code{offers.py})\\
+\code{fig_grid.py} & 7, 8, 8b, 9, 9b, 9c, 10 & the 50 grid runs\\
+\code{fig_offers.py} & 11a--11e & grid runs on 5 March 2025; offer prices (\code{offers.py})\\
+\code{offers.py} & panels of Figs.\ 6, 11 & rebuilds the offer prices exactly and checks them against the stored quantities\\
+\code{common.py}, \code{make_all.py} & -- & paths and loaders; runs the six figure scripts\\
+\code{timing/time_clearing.py} & Section 7.5 & solver times of both markets and of the owners' steps, $N=1\dots200$\\
+\code{timing/time_lear.py} & Section 7.5 & time of one LEAR forecast\\
+\code{tests/test_reproduce.py} & -- & reruns 25 days of 4 runs and compares every stored number\\
+\bottomrule\end{tabularx}
+
+\section{Changes of the code review}
+\subsection{Step 1: \code{m2/system.py} (15 Dec 2026)}
+Results identical bit by bit (world A and B of the grid run $E=192$, $N=10$ with lear1 and perfect owners, and the
+main runs of the persistence and lear3 owners, rerun with the old and the new code). The keys of \code{info} in the
+result files changed; only \code{dates} is read from them.
+
+\begin{longtable}{@{}p{4.3cm}p{5.4cm}p{6.4cm}@{}}\toprule old & new & where\\\midrule\endhead
+\code{DATA}, \code{K_TH}, \code{NSTEP} & \code{DK1_CSV_PATH}, \code{THERMAL_CAPACITY_MW}, \code{N_THERMAL_BLOCKS} & constants of \code{system.py}\\
+\code{C_LO}, \code{C_HI} & \code{COST_FIRST_MW}, \code{COST_LAST_MW} & constants\\
+\code{load_profiles} & \code{load_daily_profiles} & function\\
+\code{a}, \code{D}, \code{R}, \code{k}, \code{g}, \code{d} & \code{raw}, \code{demand}, \code{renewables}, \code{scale}, \code{day_hours}, \code{day_24h} & \code{load_daily_profiles}\\
+\code{K}, \code{n_ess}, \code{dur}, \code{wear} & \code{thermal_mw}, \code{n_batteries}, \code{duration_h}, \code{wear_range} & arguments\\
+\code{r}, \code{cap}, \code{cost}, \code{sm} & \code{rng}, \code{block_mw}, \code{block_cost}, \code{battery_mwh} & \code{build_fleet}\\
+battery \code{a}, \code{b}, \code{g} & \code{eta_charge}, \code{inv_eta_discharge}, \code{retention} & battery dict, every module\\
+battery \code{eps}, \code{zet} & \code{wear_charge}, \code{wear_discharge} & battery dict\\
+battery \code{smin}, \code{smax}, \code{s0} & \code{soc_min}, \code{soc_max}, \code{soc_start} & battery dict (result keys \code{s0} unchanged)\\
+battery \code{pbar}, \code{gbar}, \code{w}, \code{n} & \code{p_charge_max}, \code{p_discharge_max}, \code{w_account}, \code{node} & battery dict\\
+\code{Dd}, \code{Rd}, \code{gens} & \code{demand_d}, \code{renewables_d}, \code{generators} & \code{day_case}; case key\\
+case \code{dT}, \code{N}; generator \code{Ru}, \code{Rd} & \code{dt}, \code{n_nodes}; \code{ramp_up}, \code{ramp_down} & case and generator dicts\\
+\code{info} \code{k}, \code{K}, \code{cap}, \code{cost} & \code{scale}, \code{thermal_mw}, \code{block_mw}, \code{block_cost} & \code{all_cases}\\
+\bottomrule\end{longtable}
+The comment on the thermal capacity now says what was checked: with 210 MW the SOC optimum sheds no load for storage
+of 192 MWh or more (with 800 MWh, 202 MW would already be enough; with 48 MWh some load is shed even at 210 MW).
+
+\subsection{Before the review}
+The clean-up of 2 December 2026 reduced \code{Code/} to what the report uses (22 Python files, results unchanged), and
+in December the owner type \emph{naive} was renamed \emph{persistence} (code, report and slides).
+\end{document}
