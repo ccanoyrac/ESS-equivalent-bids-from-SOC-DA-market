@@ -26,79 +26,79 @@ def self_schedule(S, lam, T, dT):
     # cost: buying at lam plus wear, selling at lam minus wear; the energy left at the end is worth w
     c = np.zeros(n)
     for t in range(T):
-        c[ip(t)] = dT * (S['eps'] + lam[t])
-        c[ig(t)] = dT * (S['zet'] - lam[t])
-    c[iS(T - 1)] = -S['w']
+        c[ip(t)] = dT * (S['wear_charge'] + lam[t])
+        c[ig(t)] = dT * (S['wear_discharge'] - lam[t])
+    c[iS(T - 1)] = -S['w_account']
 
     Aeq, beq, Aub, bub = [], [], [], []
     for t in range(T):
         # SOC dynamics: s_t = g s_t-1 + dT a p_t - dT b g_t
         r = np.zeros(n)
         r[iS(t)] = 1
-        r[ip(t)] = -dT * S['a']
-        r[ig(t)] = dT * S['b']
+        r[ip(t)] = -dT * S['eta_charge']
+        r[ig(t)] = dT * S['inv_eta_discharge']
         if t > 0:
-            r[iS(t - 1)] = -S['g']
+            r[iS(t - 1)] = -S['retention']
             beq.append(0.0)
         else:
-            beq.append(S['g'] * S['s0'])
+            beq.append(S['retention'] * S['soc_start'])
         Aeq.append(r)
 
         # upper limit within the hour: g s_t-1 + dT a p_t <= smax
         r = np.zeros(n)
-        r[ip(t)] = dT * S['a']
+        r[ip(t)] = dT * S['eta_charge']
         if t > 0:
-            r[iS(t - 1)] = S['g']
-            bub.append(S['smax'])
+            r[iS(t - 1)] = S['retention']
+            bub.append(S['soc_max'])
         else:
-            bub.append(S['smax'] - S['g'] * S['s0'])
+            bub.append(S['soc_max'] - S['retention'] * S['soc_start'])
         Aub.append(r)
 
         # lower limit within the hour: g s_t-1 - dT b g_t >= smin
         r = np.zeros(n)
-        r[ig(t)] = dT * S['b']
+        r[ig(t)] = dT * S['inv_eta_discharge']
         if t > 0:
-            r[iS(t - 1)] = -S['g']
-            bub.append(-S['smin'])
+            r[iS(t - 1)] = -S['retention']
+            bub.append(-S['soc_min'])
         else:
-            bub.append(-S['smin'] + S['g'] * S['s0'])
+            bub.append(-S['soc_min'] + S['retention'] * S['soc_start'])
         Aub.append(r)
 
-    bnd = [(0, S['pbar'])] * T + [(0, S['gbar'])] * T + [(None, None)] * T
+    bnd = [(0, S['p_charge_max'])] * T + [(0, S['p_discharge_max'])] * T + [(None, None)] * T
     res = linprog(c, A_ub=np.array(Aub), b_ub=bub, A_eq=np.array(Aeq), b_eq=beq, bounds=bnd, method='highs')
     return res, c
 
 
 def end_value(S, f1, f2):
     """w' of battery S from its forecasts of today (f1) and tomorrow (f2); the mid rule."""
-    wfix = S["w"]
-    S = dict(S, w=0.0)                                      # energy left at hour 48 is worth nothing
+    wfix = S["w_account"]
+    S = dict(S, w_account=0.0)                                      # energy left at hour 48 is worth nothing
 
     # 48-hour plan; s24 = planned energy at midnight
     res, _ = self_schedule(S, np.concatenate([f1, f2]), 2 * T, DT)
     if res.status != 0:
         return wfix
     s24 = res.x[2 * 2 * T + T - 1]
-    dl = 0.01 * S["smax"]
+    dl = 0.01 * S["soc_max"]
 
     def cost(x0):
         """C(x0): cost of tomorrow's plan when today ends with x0 MWh."""
-        r, _ = self_schedule(dict(S, s0=float(np.clip(x0, S["smin"], S["smax"]))), f2, T, DT)
+        r, _ = self_schedule(dict(S, soc_start=float(np.clip(x0, S["soc_min"], S["soc_max"]))), f2, T, DT)
         return r.fun
 
     # value of one more MWh (w+) and of one MWh less (w-) at midnight; w' is their middle
     c0 = cost(s24)
-    add = (c0 - cost(s24 + dl)) / dl * S["g"] if s24 + dl <= S["smax"] else 0.0
-    rem = (cost(s24 - dl) - c0) / dl * S["g"] if s24 - dl >= S["smin"] else add
+    add = (c0 - cost(s24 + dl)) / dl * S["retention"] if s24 + dl <= S["soc_max"] else 0.0
+    rem = (cost(s24 - dl) - c0) / dl * S["retention"] if s24 - dl >= S["soc_min"] else add
     return float(np.clip(0.5 * (add + rem), 0.0, VOLL))
 
 
 def _polyhedron(S, lam, p, g, s, T, dT):
     """Prop. 5: multipliers x = [pi (T), nu_up (T), nu_lo (T)] that make the plan (p, g, s) optimal at prices lam."""
-    a, b, gam, eps, zet = S['a'], S['b'], S['g'], S['eps'], S['zet']
-    sp = np.concatenate([[S['s0']], s])
-    U = [abs(gam * sp[t] + dT * a * p[t] - S['smax']) < 1e-6 for t in range(T)]   # upper SOC limit binding
-    L = [abs(gam * sp[t] - dT * b * g[t] - S['smin']) < 1e-6 for t in range(T)]   # lower SOC limit binding
+    a, b, gam, eps, zet = S['eta_charge'], S['inv_eta_discharge'], S['retention'], S['wear_charge'], S['wear_discharge']
+    sp = np.concatenate([[S['soc_start']], s])
+    U = [abs(gam * sp[t] + dT * a * p[t] - S['soc_max']) < 1e-6 for t in range(T)]   # upper SOC limit binding
+    L = [abs(gam * sp[t] - dT * b * g[t] - S['soc_min']) < 1e-6 for t in range(T)]   # lower SOC limit binding
 
     nv = 3 * T
     P = lambda t: t
@@ -110,7 +110,7 @@ def _polyhedron(S, lam, p, g, s, T, dT):
     r = np.zeros(nv)
     r[P(T - 1)] = 1
     Aeq.append(r)
-    beq.append(S['w'])
+    beq.append(S['w_account'])
     for t in range(T - 1):
         r = np.zeros(nv)
         r[P(t)] = 1
@@ -137,7 +137,7 @@ def _polyhedron(S, lam, p, g, s, T, dT):
         if p[t] < 1e-6:                                     # no charge:   u <= lam
             Aub.append(u)
             bub.append(lam[t] - uc)
-        elif p[t] > S['pbar'] - 1e-6:                       # full charge: u >= lam
+        elif p[t] > S['p_charge_max'] - 1e-6:                       # full charge: u >= lam
             Aub.append(-u)
             bub.append(-(lam[t] - uc))
         else:                                               # partial:     u =  lam
@@ -147,7 +147,7 @@ def _polyhedron(S, lam, p, g, s, T, dT):
         if g[t] < 1e-6:                                     # no discharge:   c >= lam
             Aub.append(-cc)
             bub.append(-(lam[t] - ccc))
-        elif g[t] > S['gbar'] - 1e-6:                       # full discharge: c <= lam
+        elif g[t] > S['p_discharge_max'] - 1e-6:                       # full discharge: c <= lam
             Aub.append(cc)
             bub.append(lam[t] - ccc)
         else:                                               # partial:        c =  lam
@@ -217,8 +217,8 @@ def _bid(S, f):
     res, _ = self_schedule(S, f, T, DT)
     assert res.status == 0, res.message
     p, g, s = res.x[:T], res.x[T:2 * T], res.x[2 * T:]
-    pi, nu_up, nu_lo = _prelimit(_polyhedron(S, f, p, g, s, T, DT), S["g"], T)
-    return dict(u=S["a"] * (pi - nu_up) - S["eps"], c=S["zet"] + S["b"] * (pi + nu_lo), p0=p, g0=g)
+    pi, nu_up, nu_lo = _prelimit(_polyhedron(S, f, p, g, s, T, DT), S["retention"], T)
+    return dict(u=S["eta_charge"] * (pi - nu_up) - S["wear_charge"], c=S["wear_discharge"] + S["inv_eta_discharge"] * (pi + nu_lo), p0=p, g0=g)
 
 
 def hourly_bids(S, f, e, d):

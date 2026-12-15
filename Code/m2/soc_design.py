@@ -58,11 +58,11 @@ class _LP:
 
 def solve(case):
     """Solve the SOC programme of one day (single bus). Returns (scipy result, variable index)."""
-    T, dT = case["T"], case["dT"]
+    T, dT = case["T"], case["dt"]
     lp = _LP()
 
     # ---- variables: generator blocks q, bus angle th, then charge p, discharge g and energy s of every battery
-    for i, G in enumerate(case["gens"]):
+    for i, G in enumerate(case["generators"]):
         for k in range(len(G["blocks"])):
             for t in range(T):
                 lp.var(("q", i, k, t))
@@ -77,22 +77,22 @@ def solve(case):
     # ---- costs and bounds; the energy left at midnight earns w (a negative cost)
     c = np.zeros(lp.nv)
     bnd = [(None, None)] * lp.nv
-    for i, G in enumerate(case["gens"]):
+    for i, G in enumerate(case["generators"]):
         for k, (ck, qb) in enumerate(G["blocks"]):
             for t in range(T):
                 c[lp.idx["q", i, k, t]] = dT * ck
                 bnd[lp.idx["q", i, k, t]] = (0, qb[t])
     for e, S in enumerate(case["ess"]):
         for t in range(T):
-            bnd[lp.idx["p", e, t]] = (0, S["pbar"])
-            bnd[lp.idx["g", e, t]] = (0, S["gbar"])
-            c[lp.idx["p", e, t]] = dT * S["eps"]
-            c[lp.idx["g", e, t]] = dT * S["zet"]
-        c[lp.idx["s", e, T - 1]] -= S["w"]
+            bnd[lp.idx["p", e, t]] = (0, S["p_charge_max"])
+            bnd[lp.idx["g", e, t]] = (0, S["p_discharge_max"])
+            c[lp.idx["p", e, t]] = dT * S["wear_charge"]
+            c[lp.idx["g", e, t]] = dT * S["wear_discharge"]
+        c[lp.idx["s", e, T - 1]] -= S["w_account"]
 
     # ---- balance of every hour: its dual is the price
     for t in range(T):
-        co = [(("q", i, k, t), -1) for i, G in enumerate(case["gens"]) for k in range(len(G["blocks"]))]
+        co = [(("q", i, k, t), -1) for i, G in enumerate(case["generators"]) for k in range(len(G["blocks"]))]
         for e in range(len(case["ess"])):
             co += [(("g", e, t), -1), (("p", e, t), 1)]
         lp.eq(co, -case["D"][0, t])
@@ -100,21 +100,21 @@ def solve(case):
     # ---- reference angle and generator ramps: kept only so that the LP has the same rows as before (never binding)
     for t in range(T):
         lp.eq([(("th", t), 1)], 0)
-    for i, G in enumerate(case["gens"]):
+    for i, G in enumerate(case["generators"]):
         K = len(G["blocks"])
         for t in range(1, T):
             up = [(("q", i, k, t), 1) for k in range(K)] + [(("q", i, k, t - 1), -1) for k in range(K)]
-            lp.le(up, G["Ru"])
-            lp.le([(key, -v) for key, v in up], G["Rd"])
+            lp.le(up, G["ramp_up"])
+            lp.le([(key, -v) for key, v in up], G["ramp_down"])
 
     # ---- state of charge: dynamics, then the upper and lower energy limits within the hour
     for e, S in enumerate(case["ess"]):
         for t in range(T):
-            s0 = S["g"] * S["s0"] if t == 0 else 0.0          # the start energy enters the first hour's right-hand side
-            lp.eq([(("s", e, t), 1), (("p", e, t), -dT * S["a"]), (("g", e, t), dT * S["b"])]
-                  + ([(("s", e, t - 1), -S["g"])] if t > 0 else []), s0)
-            lp.le([(("p", e, t), dT * S["a"])] + ([(("s", e, t - 1), S["g"])] if t > 0 else []), S["smax"] - s0)
-            lp.le([(("g", e, t), dT * S["b"])] + ([(("s", e, t - 1), -S["g"])] if t > 0 else []), -S["smin"] + s0)
+            s0 = S["retention"] * S["soc_start"] if t == 0 else 0.0          # the start energy enters the first hour's right-hand side
+            lp.eq([(("s", e, t), 1), (("p", e, t), -dT * S["eta_charge"]), (("g", e, t), dT * S["inv_eta_discharge"])]
+                  + ([(("s", e, t - 1), -S["retention"])] if t > 0 else []), s0)
+            lp.le([(("p", e, t), dT * S["eta_charge"])] + ([(("s", e, t - 1), S["retention"])] if t > 0 else []), S["soc_max"] - s0)
+            lp.le([(("g", e, t), dT * S["inv_eta_discharge"])] + ([(("s", e, t - 1), -S["retention"])] if t > 0 else []), -S["soc_min"] + s0)
 
     res = linprog(c, A_ub=lp.matrix(lp.Aub) if lp.Aub else None, b_ub=lp.bub or None,
                   A_eq=lp.matrix(lp.Aeq), b_eq=lp.beq, bounds=bnd, method="highs")
@@ -124,13 +124,13 @@ def solve(case):
 
 def prices(res, case):
     """Prices = duals of the T balance rows (the first T equality rows), in EUR/MWh."""
-    return np.array([-res.eqlin.marginals[t] / case["dT"] for t in range(case["T"])])
+    return np.array([-res.eqlin.marginals[t] / case["dt"] for t in range(case["T"])])
 
 
 def with_shedding(case, voll=VOLL):
     """Copy of the case with a load-shedding block at VOLL (twice the peak demand)."""
     out = copy.deepcopy(case)
-    out["gens"].append(dict(n=0, blocks=[(voll, [max(float(out["D"][0].max()), 1.0) * 2.0] * out["T"])], Ru=1e9, Rd=1e9))
+    out["generators"].append(dict(node=0, blocks=[(voll, [max(float(out["D"][0].max()), 1.0) * 2.0] * out["T"])], ramp_up=1e9, ramp_down=1e9))
     return out
 
 
@@ -147,20 +147,20 @@ def clear_day(case, s0, w):
     SW counts the energy left at w (world_a.py recounts it at the fixed accounting value)."""
     case = copy.deepcopy(case)
     for S, x, y in zip(case["ess"], s0, w):
-        S["s0"] = float(x)
-        S["w"] = float(y)
+        S["soc_start"] = float(x)
+        S["w_account"] = float(y)
     c = with_shedding(case)
     res, I = solve(c)
 
     # schedules (battery x hour) and the generator blocks (block x hour; the last block is load shedding)
     T, E = c["T"], range(len(c["ess"]))
     get = lambda key: np.array([[res.x[I[key, e, t]] for t in range(T)] for e in E])
-    q = np.array([[res.x[I["q", i, k, t]] for t in range(T)] for i, G in enumerate(c["gens"]) for k in range(len(G["blocks"]))])
+    q = np.array([[res.x[I["q", i, k, t]] for t in range(T)] for i, G in enumerate(c["generators"]) for k in range(len(G["blocks"]))])
 
     # welfare = -(cost) + value of the energy kept, minus the value of the energy inherited from yesterday
-    SW = -(res.fun + sum(S["w"] * S["g"] ** T * S["s0"] for S in c["ess"]))
+    SW = -(res.fun + sum(S["w_account"] * S["retention"] ** T * S["soc_start"] for S in c["ess"]))
     c0 = copy.deepcopy(c)
     c0["ess"] = []
     SWno = -solve(with_shedding(c0))[0].fun                     # without storage
     return dict(lam=prices(res, c), SW=SW, V=SW - SWno, SWno=SWno, p=get("p"), g=get("g"), s=get("s"), shed=q[-1],
-                s0=np.array([S["s0"] for S in case["ess"]]))
+                s0=np.array([S["soc_start"] for S in case["ess"]]))

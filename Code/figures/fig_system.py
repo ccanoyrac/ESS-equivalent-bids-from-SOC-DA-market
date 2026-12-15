@@ -6,9 +6,9 @@ import matplotlib.pyplot as plt, matplotlib.colors as mc, matplotlib.dates as md
 from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
 from common import save
-from m2.system import load_profiles, build_fleet, K_TH, C_LO, C_HI
+from m2.system import load_daily_profiles, build_fleet, THERMAL_CAPACITY_MW, COST_FIRST_MW, COST_LAST_MW
 
-DAYS, _ = load_profiles()
+DAYS, _ = load_daily_profiles()
 CMAP, NORM = plt.cm.YlOrBr, mc.Normalize(30, 70)          # thermal cost colours, used in every system panel
 C_REN = "#8fc79a"
 
@@ -24,7 +24,7 @@ def data_series():
     # (top) hourly series and the thermal capacity
     ax[0].plot(idx, D.ravel(), color="#333", lw=0.5, label="demand (scaled)")
     ax[0].plot(idx, R.ravel(), color="#2a6fdb", lw=0.5, alpha=0.8, label="wind + solar (scaled)")
-    ax[0].axhline(K_TH, color="#c0392b", ls="--", lw=1.2, label=f"thermal capacity K = {K_TH:.0f} MW")
+    ax[0].axhline(THERMAL_CAPACITY_MW, color="#c0392b", ls="--", lw=1.2, label=f"thermal capacity K = {THERMAL_CAPACITY_MW:.0f} MW")
     ax[0].set(ylabel="MW", title="Hourly input data: DK1, 1 Oct 2024 – 30 Apr 2025, scaled to the size of the reference example [1] (mean demand 200 MW)")
     ax[0].legend(frameon=False, ncol=3, fontsize=9, loc="upper left")
     for a in ax:
@@ -90,7 +90,7 @@ def reference_vs_dk1_day():
     cont_c = np.linspace(35, 65, 101)
     cont_c = (cont_c[:-1] + cont_c[1:]) / 2
     panel(ax[0], ref_D, ref_R, [100.0], [50.0], "Reference example [1] (6 blocks of 4 h)\nthermal 100 MW at 50 €/MWh")
-    panel(ax[1], Dd, Rd, [K_TH / 100] * 100, cont_c, f"Scaled DK1, 28 Nov 2024\nthermal {K_TH:.0f} MW at 35–65 €/MWh")
+    panel(ax[1], Dd, Rd, [THERMAL_CAPACITY_MW / 100] * 100, cont_c, f"Scaled DK1, 28 Nov 2024\nthermal {THERMAL_CAPACITY_MW:.0f} MW at 35–65 €/MWh")
 
     ax[0].set_ylabel("MW")
     ax[0].legend(handles=[Line2D([], [], color="k", lw=2, label="demand"), Patch(color=C_REN, label="renewables"), Patch(color=CMAP(NORM(50)), label="thermal capacity"),
@@ -102,7 +102,7 @@ def reference_vs_dk1_day():
 
 def dk1_period_supply():
     """Fig 2c: demand, renewables and thermal capacity over the whole period, and a zoom on one week."""
-    K = K_TH
+    K = THERMAL_CAPACITY_MW
     D = np.concatenate([d[1] for d in DAYS])
     R = np.concatenate([d[2] for d in DAYS])
     idx = pd.date_range(pd.Timestamp(DAYS[0][0]), periods=len(D), freq="h")
@@ -161,14 +161,14 @@ def dk1_period_supply():
 
 def thermal_supply():
     """Fig 2: the thermal supply curve (a) and the net-load duration curve (b)."""
-    cap, cost, _ = build_fleet(K_TH, n_ess=1)
+    cap, cost, _ = build_fleet(THERMAL_CAPACITY_MW, n_batteries=1)
     x0 = np.r_[0, np.cumsum(cap)[:-1]]
     fig, (a, b) = plt.subplots(1, 2, figsize=(14, 3.9), gridspec_kw=dict(width_ratios=[1, 1.15], wspace=0.22))
 
     # (a) supply curve: the blocks, the linear curve they follow, and the mean cost
     a.bar(x0, cost, width=cap, align="edge", color=CMAP(NORM(cost)), lw=0)
     a.step(np.r_[x0, cap.sum()], np.r_[cost, cost[-1]], where="post", color="k", lw=1.2, label=f"{len(cap)} blocks of {cap[0]:.1f} MW")
-    a.plot([0, cap.sum()], [C_LO, C_HI], "--", color="#555", lw=1, label=f"linear curve {C_LO:.0f} to {C_HI:.0f} EUR/MWh")
+    a.plot([0, cap.sum()], [COST_FIRST_MW, COST_LAST_MW], "--", color="#555", lw=1, label=f"linear curve {COST_FIRST_MW:.0f} to {COST_LAST_MW:.0f} EUR/MWh")
     a.axhline(np.dot(cap, cost) / cap.sum(), color="#2a6fdb", lw=1, ls=":", label=f"capacity-weighted mean {np.dot(cap, cost) / cap.sum():.0f} EUR/MWh")
     a.set_xlim(0, 230)
     a.set_ylim(0, 80)
@@ -182,7 +182,7 @@ def thermal_supply():
     a.legend(frameon=False, loc="upper left", fontsize=8.5)
 
     # (b) net load of all hours, sorted: above K storage must cover, below 0 renewables exceed demand
-    K = K_TH
+    K = THERMAL_CAPACITY_MW
     net = np.concatenate([d - r for _, d, r in DAYS])
     ns = net[np.argsort(-net)]
     n = len(ns)

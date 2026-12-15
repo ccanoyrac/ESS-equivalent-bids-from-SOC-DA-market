@@ -16,7 +16,7 @@ plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.rig
 # the main LEAR run: world B's prices (the history the owners forecast from) and the forecasts they used
 CASES, INFO = all_cases()
 dates = pd.to_datetime(INFO["dates"])
-LE = Lear(np.array([c["D"][0] for c in CASES]), np.array([c["gens"][0]["blocks"][0][1] for c in CASES]), dates.dayofweek.values)
+LE = Lear(np.array([c["D"][0] for c in CASES]), np.array([c["generators"][0]["blocks"][0][1] for c in CASES]), dates.dayofweek.values)
 H = world_b("lear1", main_run("lear1"))["H"]
 P = np.array(H["lam"])
 FC = [f.get(84) for f in H["fc"]]

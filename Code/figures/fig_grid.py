@@ -88,7 +88,7 @@ def grid3d():
 
 def _iso_parts(E, N, mode="lear1"):
     """Mean over the evaluation days of world A's welfare components and battery profit."""
-    cases, _ = all_cases(n_ess=N, total_mwh=E)
+    cases, _ = all_cases(n_batteries=N, total_mwh=E)
     ess = cases[0]["ess"]
     B = world_a(grid_run(E, N, mode))["bench"]   # each mode has its own world A
     rows = []
@@ -97,8 +97,8 @@ def _iso_parts(E, N, mode="lear1"):
         p, g, s = b["p"], b["g"], b["s"]
 
         # wear, change in stored value, shedding; generation cost is what remains of SW
-        deg = sum(S["eps"] * p[e].sum() + S["zet"] * g[e].sum() for e, S in enumerate(ess))
-        term = sum(S["w"] * (s[e][-1] - b["s0"][e]) for e, S in enumerate(ess))
+        deg = sum(S["wear_charge"] * p[e].sum() + S["wear_discharge"] * g[e].sum() for e, S in enumerate(ess))
+        term = sum(S["w_account"] * (s[e][-1] - b["s0"][e]) for e, S in enumerate(ess))
         shed = 1000.0 * b["shed"].sum()
         gen = term - b["SW"] - shed - deg
         prof = float(np.sum(b["lam"] * (g - p).sum(0))) - deg + term
@@ -296,13 +296,13 @@ def grid_2d():
 
 def _iso_prof(E, N):
     """Mean daily profit of each battery in world A (lear1 grid run), evaluation days."""
-    ess = all_cases(n_ess=N, total_mwh=E)[0][0]["ess"]
+    ess = all_cases(n_batteries=N, total_mwh=E)[0][0]["ess"]
     B = world_a(grid_run(E, N, "lear1"))["bench"]
     P = []
     for d in range(162, 212):
         b = B[d]
         lam, p, g, s = b["lam"], b["p"], b["g"], b["s"]
-        P.append([lam @ (g[e] - p[e]) - S["eps"] * p[e].sum() - S["zet"] * g[e].sum() + S["w"] * (s[e][-1] - b["s0"][e]) for e, S in enumerate(ess)])
+        P.append([lam @ (g[e] - p[e]) - S["wear_charge"] * p[e].sum() - S["wear_discharge"] * g[e].sum() + S["w_account"] * (s[e][-1] - b["s0"][e]) for e, S in enumerate(ess)])
     return np.mean(P, 0)
 
 

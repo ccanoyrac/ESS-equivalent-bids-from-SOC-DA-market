@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt, matplotlib.colors as mc, matplotlib.patheffects
 from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
 from common import RES, DAY, ES, NS, main_run, grid_run, world_b
-from m2.system import all_cases, load_profiles, K_TH, C_LO, C_HI
+from m2.system import all_cases, load_daily_profiles, THERMAL_CAPACITY_MW, COST_FIRST_MW, COST_LAST_MW
 from m2.experiment import noisy
 from m2.owner import hourly_bids
 
@@ -20,7 +20,7 @@ NORM = mc.Normalize(30, 70)
 
 def rebuild(mode, run, d0, day, E, N):
     """u, c (N x 24): price to charge / to discharge; p0, g0: offered quantities; F: own forecasts; lam: cleared price."""
-    ESS = all_cases(n_ess=N, total_mwh=E)[0][d0]["ess"]
+    ESS = all_cases(n_batteries=N, total_mwh=E)[0][d0]["ess"]
     rB = world_b(mode, run)
     H, TYPES = rB["H"], rB["TYPES"]
 
@@ -34,7 +34,7 @@ def rebuild(mode, run, d0, day, E, N):
     # each battery's bid, exactly as world_b.py built it (same seeds)
     for e in range(N):
         F = noisy(fc[TYPES[e]] if TYPES[e] in fc else fc[0], [11, k, e], jitter=True)
-        b, _ = hourly_bids(dict(ESS[e], s0=float(s0[e]), w=float(w[e])), F, e, k)
+        b, _ = hourly_bids(dict(ESS[e], soc_start=float(s0[e]), w_account=float(w[e])), F, e, k)
         for key, v in [("u", b["u"]), ("c", b["c"]), ("p0", b["p0"]), ("g0", b["g0"]), ("F", F)]:
             out[key].append(np.asarray(v))
     for key in ["u", "c", "p0", "g0", "F"]:
@@ -102,15 +102,15 @@ def iso(b, lam_star, ymax, legend=False):
 _days = None
 
 
-def system(b, day, legend="upper left", K=K_TH):
+def system(b, day, legend="upper left", K=THERMAL_CAPACITY_MW):
     """Demand, renewables and the thermal capacity stacked on top, coloured by marginal cost. Returns (colour map, handles)."""
     global _days
     if _days is None:
-        _days = load_profiles()[0]
+        _days = load_daily_profiles()[0]
     D, R = np.asarray(_days[day][1]), np.asarray(_days[day][2])
     h = np.arange(24)
     cmap = plt.cm.YlOrBr
-    grad = np.linspace(C_LO, C_HI, 100)[:, None]
+    grad = np.linspace(COST_FIRST_MW, COST_LAST_MW, 100)[:, None]
     top = max(D.max(), (R + K).max())
 
     # each hour: renewables, the thermal capacity on top (colour = cost), and any shortfall hatched
@@ -127,7 +127,7 @@ def system(b, day, legend="upper left", K=K_TH):
     b.grid(axis="y", color="#e5e5e5", lw=0.6)
     b.tick_params(axis="y", labelsize=8)
     handles = [Line2D([], [], color=C_D, lw=2, label="demand"), Patch(color=C_REN, label="renewables available"),
-               Patch(color=cmap(NORM(50)), label=f"thermal capacity ({K:.0f} MW, {C_LO:.0f}–{C_HI:.0f} €/MWh)")]
+               Patch(color=cmap(NORM(50)), label=f"thermal capacity ({K:.0f} MW, {COST_FIRST_MW:.0f}–{COST_LAST_MW:.0f} €/MWh)")]
     if legend:
         b.legend(handles=handles, frameon=False, fontsize=8, loc=legend, ncol=3)
     return plt.cm.ScalarMappable(norm=NORM, cmap=cmap), handles

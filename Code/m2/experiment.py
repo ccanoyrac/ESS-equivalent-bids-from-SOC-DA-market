@@ -29,14 +29,14 @@ class Experiment:
 
     def __init__(self, a):
         self.mode, self.win, self.d0 = a.mode, a.win, a.d0
-        self.cases_all, self.info_all = all_cases(n_ess=a.n, total_mwh=a.mwh)
+        self.cases_all, self.info_all = all_cases(n_batteries=a.n, total_mwh=a.mwh)
         self.cases = self.cases_all[a.d0:]
         self.dates = self.info_all["dates"][a.d0:]
         self.ndays = a.ndays or len(self.cases)
         self.N = len(self.cases[0]["ess"])
 
         # LEAR inputs known in advance: demand, renewables and weekday of the simulated days
-        self.lear = Lear(np.array([c["D"][0] for c in self.cases]), np.array([c["gens"][0]["blocks"][0][1] for c in self.cases]),
+        self.lear = Lear(np.array([c["D"][0] for c in self.cases]), np.array([c["generators"][0]["blocks"][0][1] for c in self.cases]),
                          np.array(list(pd.to_datetime(self.dates).dayofweek)))
 
         # LEAR window of each battery (0 = no LEAR: persistence or perfect owners)

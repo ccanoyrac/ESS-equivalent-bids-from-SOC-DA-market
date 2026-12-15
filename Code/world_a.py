@@ -22,8 +22,8 @@ X = Experiment(a)
 FC = a.mode
 N, nd, D0 = X.N, X.ndays, a.d0
 ess = X.cases[0]["ess"]
-wfix = np.array([S["w"] for S in ess])                    # accounting values of stored energy
-smax = np.array([S["smax"] for S in ess])
+wfix = np.array([S["w_account"] for S in ess])                    # accounting values of stored energy
+smax = np.array([S["soc_max"] for S in ess])
 
 PA = np.zeros((nd, T))                                    # world A's price history
 s0 = np.zeros(N)                                          # the batteries start empty
@@ -34,7 +34,7 @@ ty = X.types if FC in ("lear1", "lear3") else np.full(N, a.win)
 for k in range(nd):
     d = D0 + k
     case = X.cases_all[d]
-    Sd = [dict(S, s0=float(x)) for S, x in zip(case["ess"], s0)]
+    Sd = [dict(S, soc_start=float(x)) for S, x in zip(case["ess"], s0)]
 
     # ---- forecasts of tomorrow (f2) and of today (f1), by LEAR window
     f2 = {W: X.lear.forecast_next(PA, k, W) if (k >= 8 and FC != "persistence") else None for W in (X.windows or [a.win])}

@@ -36,7 +36,7 @@ out, DAYS = {}, list(range(162, 212, 5))
 for N in [1, 10, 30, 100, 200]:
     E = 800
     run = f"_w48_grid_E{E}_N{N}_lear1"
-    cases, _ = all_cases(n_ess=N, total_mwh=E)
+    cases, _ = all_cases(n_batteries=N, total_mwh=E)
     A = load(f"dk1_bench{run}.pkl")["bench"]
     rB = load(f"dk1_lear1{run}.pkl")
     H, TY = rB["H"], rB["TYPES"]
@@ -48,8 +48,8 @@ for N in [1, 10, 30, 100, 200]:
         # ---- world A: the ISO's LP, with the stored start energy and end values
         case = copy.deepcopy(cases[d])
         for S, s0, w in zip(case["ess"], A[d]["s0"], A[d]["w48"]):
-            S["s0"] = float(s0)
-            S["w"] = float(w)
+            S["soc_start"] = float(s0)
+            S["w_account"] = float(w)
         c = soc_design.with_shedding(case)
         LOG.clear()
         t0 = time.perf_counter()
@@ -65,12 +65,12 @@ for N in [1, 10, 30, 100, 200]:
         blocks = []
         for e in range(N):
             F = noisy(fc[TY[e]] if TY[e] in fc else fc[0], [11, k, e], jitter=True)
-            S = dict(cases[d]["ess"][e], s0=float(s0[e]))
+            S = dict(cases[d]["ess"][e], soc_start=float(s0[e]))
             t0 = time.perf_counter()
             end_value(S, F, F)
             tp += time.perf_counter() - t0
             t0 = time.perf_counter()
-            _, bl = hourly_bids(dict(S, w=float(w[e])), F, e, k)
+            _, bl = hourly_bids(dict(S, w_account=float(w[e])), F, e, k)
             tb += time.perf_counter() - t0
             blocks.append(bl)
         res["plan"].append(tp / N)

@@ -26,8 +26,8 @@ B = pickle.load(open(os.path.join(a.out, f"dk1_bench{a.suf}.pkl"), "rb"))["bench
 INFO = dict(X.info_all, dates=X.dates)
 NDAY, N, TYPES = X.ndays, X.N, X.types
 ESS = X.cases[0]["ess"]
-SMAX = np.array([S["smax"] for S in ESS])
-W_ = np.array([S["w"] for S in ESS])                      # accounting values of stored energy
+SMAX = np.array([S["soc_max"] for S in ESS])
+W_ = np.array([S["w_account"] for S in ESS])                      # accounting values of stored energy
 
 P = np.zeros((NDAY, T))                                   # world B's price history
 H = {k: [] for k in ["lam", "SW", "dSW", "V", "shed", "und", "prof", "fc", "G0", "GC", "P0", "PC", "spill", "s0", "sT", "comp"]}
@@ -38,7 +38,7 @@ for d in range(NDAY):
     case = copy.deepcopy(X.cases[d])
     b = B[d]
     for S, x in zip(case["ess"], S0):
-        S["s0"] = float(x)
+        S["soc_start"] = float(x)
     ESSd = case["ess"]
 
     # ---- 1. common forecasts of today (fc) and tomorrow (fcn), by type (0 or the LEAR window)
@@ -72,7 +72,7 @@ for d in range(NDAY):
             f1 = b["lam0"].copy() if d == 0 else X.lear.forecast(LA, d, WIN)
             Fw = [noisy(f1, [11, d, e]) for e in range(N)]
         wv = [end_value(S, Fw[e], F2[e]) for e, S in enumerate(ESSd)]
-        ESSb = [dict(S, w=x) for S, x in zip(ESSd, wv)]
+        ESSb = [dict(S, w_account=x) for S, x in zip(ESSd, wv)]
         H.setdefault("w48", []).append(np.array(wv))
     bl = [hourly_bids(S, F[e], e, d) for e, S in enumerate(ESSb)]
 
@@ -84,7 +84,7 @@ for d in range(NDAY):
     P[d] = lam
 
     # profit of each battery, minus the value of the energy it inherited (so that it telescopes like the welfare)
-    pr = [profit(S, da["p"][e], da["g"][e], out["p_rt"][e], out["g_rt"][e], out["s_rt"][e][-1], da["lam"]) - S["w"] * S["s0"]
+    pr = [profit(S, da["p"][e], da["g"][e], out["p_rt"][e], out["g_rt"][e], out["s_rt"][e][-1], da["lam"]) - S["w_account"] * S["soc_start"]
           for e, S in enumerate(ESSd)]
     sT = np.clip(np.array([out["s_rt"][e][-1] for e in range(N)], float), 0.0, SMAX)
     SWd = w["SW"] - float(np.dot(W_, S0))                 # the value of the inherited energy is subtracted (telescopes)

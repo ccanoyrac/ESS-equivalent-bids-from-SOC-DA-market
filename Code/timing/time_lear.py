@@ -8,7 +8,7 @@ from m2.lear import Lear
 RES = os.environ.get("M2_RESULTS", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"))
 
 cases, info = all_cases()
-L = Lear(np.array([c["D"][0] for c in cases]), np.array([c["gens"][0]["blocks"][0][1] for c in cases]),
+L = Lear(np.array([c["D"][0] for c in cases]), np.array([c["generators"][0]["blocks"][0][1] for c in cases]),
          np.array(list(pd.to_datetime(info["dates"]).dayofweek)))
 
 # price history of the main LEAR run (world B)
