@@ -302,7 +302,7 @@ case \code{dT}, \code{N}; generator \code{Ru}, \code{Rd} & \code{dt}, \code{n_no
 \midrule
 \code{suf}, \code{mode}, \code{args} & \code{run_name}, \code{owner_type}, \code{options} & \code{run_all.py} (\code{run}, \code{summary}, \code{__main__})\\
 \code{A_DONE}, \code{fA}, \code{fB}, \code{lsuf} & \code{WORLD_A_READY}, \code{file_a}, \code{file_b}, \code{lear1_run_name} & \code{run_all.py}\\
-\code{cmd}, \code{env}, \code{t0}, \code{lg} & \code{command}, \code{process_env}, \code{start_time}, \code{log_file} & \code{run_all.py}
+\code{cmd}, \code{env}, \code{t0}, \code{lg} & \code{command}, \code{process_env}, \code{start_time}, \code{log_file} & \code{run_all.py}\\
 \bottomrule\end{longtable}
 \textbf{Fix in \code{run_all.py}:} a job used to be skipped as soon as its world B file existed, but \code{world_b.py}
 saves every 20 days, so a run that had been stopped was never finished. Now \code{world_b_finished} checks that the file

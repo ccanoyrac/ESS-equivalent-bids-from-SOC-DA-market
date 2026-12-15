@@ -4,7 +4,7 @@ numbers and the page numbers). Text is LaTeX; \code{...} prints code names. Upda
 Entry: id, title, target, what, inp, out, called, model, steps (list), vars (list of (name, meaning, symbol)).
 target = ("f", file, function | Class | Class.method)  or  ("b", file, first-line regex, last-line regex | None).
 """
-VERSION = "v4, code review step 1 (system.py, run options, run_all.py), 15 Dec 2026"
+VERSION = "v4, code review step 1 (system.py, run options, run\\_all.py), 15 Dec 2026"
 
 TITLE_LISTINGS = r"""
 \begin{titlepage}
