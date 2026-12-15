@@ -100,7 +100,7 @@ def entry_tex(e, n):
         s += [r"\end{enumerate}\end{stepbox}"]
     s += [rf"\begin{{lstlisting}}[firstnumber={a},caption={{{e['title']} -- \texttt{{{path.replace('_', chr(92) + '_')}}}}}]", code, r"\end{lstlisting}"]
     if e.get("vars"):
-        s += [r"\paragraph{Key variables}", r"\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule",
+        s += [r"\par\medskip\textbf{Key variables}\par\nopagebreak", r"\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule",
               r"Name & Meaning & Symbol\\\midrule"]
         s += [rf"{tt(v[0])} & {v[1]} & {v[2]}\\" for v in e["vars"]]
         s += [r"\bottomrule\end{tabularx}"]
