@@ -353,14 +353,14 @@ PARTS = [
     ("Running the experiments", [
         (r"Launcher: \code{run_all.py}", ["ra_set", "ra_jobs", "ra_fin", "ra_run", "ra_sum", "ra_main"]),
         (r"Options of a run: \code{m2/experiment.py}", ["ex_args", "ex_exp", "ex_noisy"]),
-        (r"World A: \code{world_a.py}", ["wa_setup", "wa_loop", "wa_save"]),
-        (r"World B: \code{world_b.py}", ["wb_setup", "wb_loop1", "wb_loop2"])]),
+        (r"World A, the loop over the days: \code{world_a.py} (calls \code{soc_design.clear_day})", ["wa_setup", "wa_loop", "wa_save"]),
+        (r"World B, the loop over the days: \code{world_b.py} (calls \code{owner} and \code{hourly_market})", ["wb_setup", "wb_loop1", "wb_loop2"])]),
     (r"The library \code{Code/m2}", [
         (r"Constants and the test system: \code{m2/__init__.py}, \code{m2/system.py}", ["m2_const", "sy_set", "sy_load", "sy_fleet", "sy_case", "sy_all"]),
-        (r"World A, the SOC programme: \code{m2/soc_design.py}", ["sd_lp", "sd_solve", "sd_prices", "sd_shed", "sd_nostor", "sd_clear"]),
+        (r"The ISO's SOC programme of one day: \code{m2/soc_design.py}", ["sd_lp", "sd_solve", "sd_prices", "sd_shed", "sd_nostor", "sd_clear"]),
         (r"The battery owner: \code{m2/owner.py}", ["ow_self", "ow_end", "ow_poly", "ow_range", "ow_pre", "ow_bid", "ow_hb"]),
         (r"LEAR forecasts: \code{m2/lear.py}", ["le_fit", "le_in", "le_fp", "le_fc", "le_fn"]),
-        (r"World B, the hourly market: \code{m2/hourly_market.py}", ["hm_hour", "hm_day", "hm_rep", "hm_red", "hm_eval", "hm_prof"])]),
+        (r"The hourly market of one day: \code{m2/hourly_market.py}", ["hm_hour", "hm_day", "hm_rep", "hm_red", "hm_eval", "hm_prof"])]),
     ("Figures, timing and test", [
         (r"Offer prices of the figures: \code{figures/common.py}, \code{figures/offers.py}", ["fg_common", "fg_rebuild", "fg_offers", "fg_med", "fg_own", "fg_iso", "fg_sys"]),
         (r"Computation times: \code{timing/}", ["tm_clear", "tm_lear"]),
