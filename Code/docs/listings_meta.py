@@ -216,16 +216,16 @@ add(id="sy_all", title="all\\_cases(n\\_batteries, total\\_mwh, seed)", target=(
     out=r"\code{cases}; \code{info} = scale, thermal\_mw, block\_mw, block\_cost, dates", called=r"\code{Experiment}, figures, timing")
 
 add(id="sd_lp", title="\\_LP (class)", target=("f", "m2/soc_design.py", "_LP"),
-    what="Helper to build a sparse LP: variables by key, rows as dicts \\{column: coefficient\\}.",
+    what="Helper to build a sparse LP row by row: variables named by keys (\\code{add_var}), rows as lists of (key, coefficient) (\\code{eq}, \\code{le}), assembled with \\code{sparse}.",
     called=r"\code{solve}")
 add(id="sd_solve", title="solve(case)", target=("f", "m2/soc_design.py", "solve"),
     what="Builds and solves the SOC programme of one day (single bus). The rows keep the order of the LP that produced the stored results, so the solver returns the same vertex.",
-    inp="case (batteries with \\code{soc_start}, \\code{w_account})", out="scipy result, variable index", called=r"\code{prices_without_storage}, \code{clear_day}, timing",
+    inp="case (batteries with \\code{soc_start}, \\code{w_account})", out="scipy result, column of every variable key (gen, angle, charge, discharge, soc)", called=r"\code{prices_without_storage}, \code{clear_day}, timing",
     model=r"$\min \sum_t\Delta t[\sum_j c_j q_{jt} + \sum_e(\varepsilon_e p_{et}+\zeta_e g_{et})] - \sum_e w_e s_{eT}$",
     steps=[r"variables: blocks $q$, bus angle, then $p, g, s$ of every battery",
            r"costs and bounds; $-w_e$ on $s_{eT}$", r"balance of every hour (its dual is the price)",
            r"bus angle $=0$ and generator ramps (never binding)",
-           r"SOC: $s_t=\gamma s_{t-1}+\Delta t\,a p_t-\Delta t\,b g_t$; $\gamma s_{t-1}+\Delta t\,ap_t\le\bar s$; $\gamma s_{t-1}-\Delta t\,b g_t\ge\underline s$",
+           r"SOC: $s_t=\gamma s_{t-1}+\Delta t\,\alpha p_t-\Delta t\,\beta g_t$; $\gamma s_{t-1}+\Delta t\,\alpha p_t\le\bar s$; $\gamma s_{t-1}-\Delta t\,\beta g_t\ge\underline s$",
            r"HiGHS"])
 add(id="sd_prices", title="prices(res, case)", target=("f", "m2/soc_design.py", "prices"),
     what="Prices = minus the duals of the first $T$ equality rows (the balances).", model=r"$\lambda^\star_t$")
@@ -233,12 +233,12 @@ add(id="sd_shed", title="with\\_shedding(case, voll)", target=("f", "m2/soc_desi
     what="Copy of the case with a load-shedding block at VOLL of twice the peak demand.", model=r"$x_t$ at VOLL")
 add(id="sd_nostor", title="prices\\_without\\_storage(case)", target=("f", "m2/soc_design.py", "prices_without_storage"),
     what="Prices of the day without batteries (forecast of day 0, stored as \\code{lam0}).", model=r"$\lambda^{\text{no}}_t$")
-add(id="sd_clear", title="clear\\_day(case, s0, w)", target=("f", "m2/soc_design.py", "clear_day"),
-    what=r"World A on one day: batteries start at $s_0$ and value the energy left at midnight at $w$ (the $w'$ they sent); also the LP without storage.",
+add(id="sd_clear", title="clear\\_day(case, soc\\_start, w\\_end)", target=("f", "m2/soc_design.py", "clear_day"),
+    what=r"World A on one day: battery $e$ starts with \code{soc_start[e]} and values the energy left at midnight at \code{w_end[e]} (the $w'$ it sent); also the LP without storage.",
     inp="case, start energies, end values", out=r"\code{lam}, \code{SW}, \code{V}, \code{SWno}, \code{p}, \code{g}, \code{s}, \code{shed}, \code{s0}",
     called=r"\code{world_a.py}", model=r"$\lambda^\star$, $p^\star, g^\star, s^\star$, $SW$",
-    steps=[r"copy with \code{soc_start} $=s_0$ and \code{w_account} $=w$; add shedding; \code{solve}",
-           r"schedules and blocks from the solution", r"$SW = -(\text{cost} + \sum_e w_e\gamma_e^T s_{e,0})$; $SW^{\text{no}}$ from the LP without storage"])
+    steps=[r"copy with the start energies and end values; add the shedding block; \code{solve}",
+           r"schedules $p, g, s$ and the load shed from the solution", r"$SW = -(\text{cost} + \sum_e w'_e\gamma_e^T s_{e,0})$; $SW^{\text{no}}$: the same LP without the batteries"])
 
 add(id="ow_self", title="self\\_schedule(S, lam, T, dT)", target=("f", "m2/owner.py", "self_schedule"),
     what="The battery's optimal plan as a price taker at prices $\\lambda$ (its own forecast).",

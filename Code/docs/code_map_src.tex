@@ -36,8 +36,9 @@ and after the change).
 Step & Module and what changed & Results\\\midrule
 1 & \code{m2/system.py}: constants, arguments and variables; keys of the battery dict and of the case dict, renamed
 in every module, script and in the notebook; options of the runs (\code{--run-name}, \code{--first-day}, \dots); names of \code{run_all.py} and the restart fix (Section 5) & identical\\
-2 & \code{m2/soc_design.py} & next\\
-3--6 & \code{owner.py}, \code{lear.py}, \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
+2 & \code{m2/soc_design.py}: names inside the LP builder (\code{column}, \code{add_var}, \code{eq_rows}, \dots), variable keys (\code{gen}, \code{charge}, \code{discharge}, \code{soc}), arguments of \code{clear_day} (\code{soc_start}, \code{w_end}); the LP without storage now reuses the shedding block instead of adding a second one (never used) & identical\\
+3 & \code{m2/owner.py} & next\\
+4--6 & \code{lear.py}, \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
 \bottomrule\end{tabularx}
 
 \section{Folder structure and how the parts connect}
@@ -215,7 +216,7 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 \section{Functions and variables}
 \subsection{World A}
 \begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
-\code{clear_day(case, s0, w)} & soc\_design <<L:sd_clear>> & copy of the case with start energies \code{s0} and end values \code{w}; SOC LP and the LP without storage; returns lam, SW, V, SWno, p, g, s, shed, s0\\
+\code{clear_day(case, soc_start, w_end)} & soc\_design <<L:sd_clear>> & copy of the case with start energies \code{soc_start} and end values \code{w_end}; SOC LP and the LP without storage; returns lam, SW, V, SWno, p, g, s, shed, s0\\
 \code{solve(case)} & <<L:sd_solve>> & builds and solves the SOC LP; rows in the original order: balance, bus angle, ramps (never binding), SOC rows\\
 \code{prices(res, case)} & <<L:sd_prices>> & $\lambda^\star_t=-$ dual of the balance of hour $t$\\
 \code{with_shedding(case)} & <<L:sd_shed>> & adds a block at VOLL with twice the peak demand\\
