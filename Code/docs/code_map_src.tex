@@ -37,8 +37,9 @@ Step & Module and what changed & Results\\\midrule
 1 & \code{m2/system.py}: constants, arguments and variables; keys of the battery dict and of the case dict, renamed
 in every module, script and in the notebook; options of the runs (\code{--run-name}, \code{--first-day}, \dots); names of \code{run_all.py} and the restart fix (Section 5) & identical\\
 2 & \code{m2/soc_design.py}: names inside the LP builder (\code{column}, \code{add_var}, \code{eq_rows}, \dots), variable keys (\code{gen}, \code{charge}, \code{discharge}, \code{soc}), arguments of \code{clear_day} (\code{soc_start}, \code{w_end}); the LP without storage now reuses the shedding block instead of adding a second one (never used) & identical\\
-3 & \code{m2/owner.py} & next\\
-4--6 & \code{lear.py}, \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
+3 & \code{m2/owner.py}: arguments (\code{bat}, \code{prices}, \code{forecast_today}, \dots), locals (\code{alpha}, \code{beta}, \code{gamma}, \code{w_plus}, \code{w_minus}), keys of the polyhedron (\code{A_eq}, \dots, \code{upper_binds}, \code{lower_binds}), tolerance \code{ON_LIMIT}; notebook: two cells still used the old keys \code{s0}, \code{w} (fixed; their outputs need a rerun) & identical\\
+4 & \code{m2/lear.py} & next\\
+5--6 & \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
 \bottomrule\end{tabularx}
 
 \section{Folder structure and how the parts connect}
@@ -144,10 +145,10 @@ $SW^A_d=-\mathrm{cost}^\star_d+\sum_e\bar w_e(s^\star_{e,24}-s_{e,0})$,\quad $V_
 \begin{longtable}{@{}p{0.5cm}MC@{}}\toprule
 & \textbf{Model} & \textbf{Code}\\\midrule\endhead
 1 & Inputs: battery data, start energy $s_0$, the owner's forecasts $f^1$ (today) and $f^2$ (tomorrow). &
-\code{S, f1, f2}; \code{wfix = S['w_account']}; \code{S = dict(S, w_account=0)} (no value at hour 48)\\
+\code{bat, forecast_today, forecast_tomorrow}; \code{w_fixed = bat['w_account']}; \code{bat = dict(bat, w_account=0)} (no value at hour 48)\\
 2 & \textbf{48-hour plan}, no value for energy left at hour 48:
 $\min\sum_{t=1}^{48}(\varepsilon+f_t)p_t+(\zeta-f_t)g_t$, $f=(f^1,f^2)$ $\Rightarrow$ planned energy at midnight $s_{24}$. &
-\code{res = self_schedule(S, [f1, f2], 48)} \lns{<<L:ow_self>>}; if it fails: return \code{wfix}\newline \code{s24 = res.x[2*2*T + T-1]}; \code{dl = 0.01 * soc_max}\\
+\code{res = self_schedule(bat, [today, tomorrow], 48)} \lns{<<L:ow_self>>}; if it fails: return \code{w_fixed}\newline \code{s24 = res.x[2*2*T + T-1]}; \code{step = 0.01 * soc_max}\\
 3 & \textbf{Value of tomorrow} from $x$ MWh: $C(x)=\min\sum_{t=1}^{24}(\varepsilon+f^2_t)p_t+(\zeta-f^2_t)g_t$, start energy $x$. &
 \code{cost(x0) = self_schedule(dict(S, soc_start=x0), f2, 24).fun}; \code{c0 = cost(s24)}\\
 4 & \textbf{One MWh more / less} at midnight ($\delta=1\%\,\bar s$): $w^+=\frac{C(s_{24})-C(s_{24}+\delta)}{\delta}$, $w^-=\frac{C(s_{24}-\delta)-C(s_{24})}{\delta}$. &
@@ -161,13 +162,13 @@ $\min\sum_{t=1}^{48}(\varepsilon+f_t)p_t+(\zeta-f_t)g_t$, $f=(f^1,f^2)$ $\Righta
 & \textbf{Model} & \textbf{Code}\\\midrule\endhead
 1 & \textbf{Plan at the forecast} (price taker) with end value $w'$:
 $\min\sum_t(\varepsilon+\hat\lambda_t)p_t+(\zeta-\hat\lambda_t)g_t-w's_{24}$ $\Rightarrow$ plan $p^0_t,g^0_t,s^0_t$. &
-\code{_bid(S, f)} \lns{<<L:ow_bid>>}: \code{self_schedule(S, f, 24)} with \code{S['w_account']} $=w'$\\
+\code{_bid(bat, forecast)} \lns{<<L:ow_bid>>}: \code{self_schedule(bat, forecast, 24)} with \code{bat['w_account']} $=w'$\\
 2 & \textbf{Multipliers that support the plan} (Prop.\ 5): $\pi_{24}=w'$, $\pi_t=\gamma(\pi_{t+1}-\nu^\uparrow_{t+1}+\nu^\downarrow_{t+1})$; $\nu^\uparrow_t>0$ only where the upper SOC limit binds, $\nu^\downarrow_t$ the lower; each hour no / full / partial charge gives $u_t\le$, $\ge$, $=\hat\lambda_t$ (likewise $c_t$). &
-\code{_polyhedron(S, f, p, g, s)} \lns{<<L:ow_poly>>}: rows of the polyhedron, binding limits \code{U}, \code{L}\\
+\code{_polyhedron(bat, forecast, p, g, s)} \lns{<<L:ow_poly>>}: rows of the polyhedron, binding limits \code{upper_binds}, \code{lower_binds}\\
 3 & Range of every $\pi_t$ over the polyhedron. & \code{_pi_range(poly)} \lns{<<L:ow_range>>}: $2T$ LPs; widened by $10^{-5}$ if needed\\
 4 & \textbf{Pre-limit vertex}: $\pi_1=\bar\pi_1$, $\pi_t=\mathrm{clip}(\pi_{t-1}/\gamma,\underline\pi_t,\bar\pi_t)$; jumps taken by $\nu^\uparrow$ or $\nu^\downarrow$. &
 \code{_prelimit(poly, retention)} \lns{<<L:ow_pre>>} $\to$ \code{pi, nu_up, nu_lo}\\
-5 & \textbf{Bid prices}: buy at most at $u_t=a(\pi_t-\nu^\uparrow_t)-\varepsilon$, sell at least at $c_t=\zeta+b(\pi_t+\nu^\downarrow_t)$. &
+5 & \textbf{Bid prices}: buy at most at $u_t=\alpha(\pi_t-\nu^\uparrow_t)-\varepsilon$, sell at least at $c_t=\zeta+\beta(\pi_t+\nu^\downarrow_t)$. &
 \code{u = eta_charge*(pi - nu_up) - wear_charge}; \code{c = wear_discharge + inv_eta_discharge*(pi + nu_lo)}\\
 6 & \textbf{Blocks}: charge $p^0_t$ at $u_t+\delta$, discharge $g^0_t$ at $c_t-\delta$ ($\delta=0.01$). &
 \code{blocks = dict(charge=[(u+DELTA, p0)], discharge=[(c-DELTA, g0)])}; retries with a $10^{-3}$ jitter\\
@@ -235,7 +236,7 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 \code{repair(S, p_da, g_da)} & <<L:hm_rep>> & SOC-feasible schedule closest (L1) to what was sold; MWh not delivered\\
 \code{_redispatch(...)} & <<L:hm_red>> & generators move at cost $\pm\psi$; shortfall shed at VOLL; surplus spilled\\
 \code{profit(...)} & <<L:hm_prof>> & price $\times$ what the battery did $-\ \psi\times$ deviation $-$ wear $+\ \bar w\times$ energy kept\\
-\code{hourly_bids(S, f, e, d)} & owner <<L:ow_hb>> & plan with \code{S['w_account']} $=w'$, pre-limit multipliers, prices $u, c$, planned blocks\\
+\code{hourly_bids(bat, forecast, e, d)} & owner <<L:ow_hb>> & plan with \code{bat['w_account']} $=w'$, pre-limit multipliers, prices $u, c$, planned blocks\\
 \code{P}, \code{H} & world\_b & world B's price history; results, one list entry per day\\
 \code{S0}, \code{SMAX}, \code{W_} & world\_b & start energies in world B; capacities; accounting values $\bar w_e$\\
 \code{fc}, \code{fcn}, \code{F}, \code{F2}, \code{Fw} & world\_b & common forecasts by type; own forecast of today, of tomorrow; forecast used for $w'$\\
@@ -244,8 +245,8 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 
 \subsection{End value, bids and LEAR}
 \begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
-\code{self_schedule(S, lam, T, dT)} & owner <<L:ow_self>> & the battery's plan at prices \code{lam}; variables $[p, g, s]$\\
-\code{end_value(S, f1, f2)} & <<L:ow_end>> & $w'=(w^++w^-)/2$; \code{s24}, \code{dl}, \code{cost(x0)}, \code{add} ($w^+$), \code{rem} ($w^-$)\\
+\code{self_schedule(bat, prices, T, dt)} & owner <<L:ow_self>> & the battery's plan at \code{prices}; variables $[p, g, s]$\\
+\code{end_value(bat, today, tomorrow)} & <<L:ow_end>> & $w'=(w^++w^-)/2$; \code{s24}, \code{step}, \code{cost_tomorrow(x0)}, \code{w_plus}, \code{w_minus}\\
 \code{_polyhedron}, \code{_pi_range}, \code{_prelimit}, \code{_bid} & <<L:ow_poly>>, <<L:ow_range>>, <<L:ow_pre>>, <<L:ow_bid>> & multipliers that support the plan, their range, the pre-limit vertex, the prices $u, c$\\
 \code{Lear(demand, renewables, weekday)} & lear <<L:le_in>> & inputs known for every day of the run; \code{_x}, \code{_x_next}\\
 \code{forecast}, \code{forecast_next} & <<L:le_fc>>, <<L:le_fn>> & today's prices; tomorrow's, made on day $d$\\

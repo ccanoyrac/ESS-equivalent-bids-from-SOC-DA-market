@@ -1,13 +1,17 @@
 """What every battery owner computes, as a price taker, from its own forecast prices f.
 
+Notation (report, Section 4)  ->  key of the battery dict (system.build_fleet)
+    alpha (eta_charge), beta (inv_eta_discharge), gamma (retention), eps (wear_charge), zeta (wear_discharge),
+    w (w_account: the end value the plan uses), s_0 (soc_start).
+
 1. self_schedule: the battery's optimal plan at prices f,
-       min sum_t dT[(eps + f_t) p_t + (zet - f_t) g_t] - w s_T   s.t. SOC dynamics and limits.
+       min sum_t dt[(eps + f_t) p_t + (zeta - f_t) g_t] - w s_T   s.t. SOC dynamics and limits.
 2. end_value: w' = value of the energy held at midnight, from a 48-hour plan (today + tomorrow forecasts, energy
    left at hour 48 worth 0): with C(x) the cost of tomorrow's part when today ends with x MWh and s24 the planned
    energy at midnight, w+ = (C(s24) - C(s24+d))/d, w- = (C(s24-d) - C(s24))/d, d = 1 % of smax, w' = (w+ + w-)/2.
 3. hourly_bids: the equivalent bids of the plan for today (end value w'). From the plan, Prop. 5 gives the
    polyhedron of multipliers (pi, nu_up, nu_lo) that support it; the 'pre-limit' vertex is chosen and
-       u_t = a (pi_t - nu_up_t) - eps   (price to charge),   c_t = zet + b (pi_t + nu_lo_t)   (price to discharge).
+       u_t = alpha (pi_t - nu_up_t) - eps   (price to charge),   c_t = zeta + beta (pi_t + nu_lo_t)   (price to discharge).
    The bid is the planned quantity only: charge p0_t at u_t + DELTA, discharge g0_t at c_t - DELTA.
 """
 import numpy as np
@@ -15,218 +19,226 @@ from scipy.optimize import linprog
 
 from . import T, DT, VOLL, DELTA
 
+ON_LIMIT = 1e-6      # a quantity this close to a limit counts as at the limit (plans come from an LP solver)
 
-def self_schedule(S, lam, T, dT):
-    """Plan at prices lam over T hours. x = [p (T), g (T), s (T)]. Returns (scipy result, cost vector)."""
+
+def self_schedule(bat, prices, T, dt):
+    """Plan of battery bat at the given prices over T hours. x = [p (T), g (T), s (T)].
+    Returns (scipy result, cost vector)."""
     n = 3 * T
-    ip = lambda t: t
-    ig = lambda t: T + t
-    iS = lambda t: 2 * T + t
+    i_p = lambda t: t               # column of the charge p_t
+    i_g = lambda t: T + t           # column of the discharge g_t
+    i_s = lambda t: 2 * T + t       # column of the energy s_t at the end of hour t
+    alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
 
-    # cost: buying at lam plus wear, selling at lam minus wear; the energy left at the end is worth w
-    c = np.zeros(n)
+    # cost: buying at the price plus wear, selling at the price minus wear; the energy left at the end is worth w
+    cost = np.zeros(n)
     for t in range(T):
-        c[ip(t)] = dT * (S['wear_charge'] + lam[t])
-        c[ig(t)] = dT * (S['wear_discharge'] - lam[t])
-    c[iS(T - 1)] = -S['w_account']
+        cost[i_p(t)] = dt * (bat["wear_charge"] + prices[t])
+        cost[i_g(t)] = dt * (bat["wear_discharge"] - prices[t])
+    cost[i_s(T - 1)] = -bat["w_account"]
 
-    Aeq, beq, Aub, bub = [], [], [], []
+    A_eq, b_eq, A_ub, b_ub = [], [], [], []
+    start = gamma * bat["soc_start"]                     # energy carried into the first hour
     for t in range(T):
-        # SOC dynamics: s_t = g s_t-1 + dT a p_t - dT b g_t
-        r = np.zeros(n)
-        r[iS(t)] = 1
-        r[ip(t)] = -dT * S['eta_charge']
-        r[ig(t)] = dT * S['inv_eta_discharge']
+        # SOC dynamics: s_t = gamma s_t-1 + dt alpha p_t - dt beta g_t
+        row = np.zeros(n)
+        row[i_s(t)] = 1
+        row[i_p(t)] = -dt * alpha
+        row[i_g(t)] = dt * beta
         if t > 0:
-            r[iS(t - 1)] = -S['retention']
-            beq.append(0.0)
-        else:
-            beq.append(S['retention'] * S['soc_start'])
-        Aeq.append(r)
+            row[i_s(t - 1)] = -gamma
+        A_eq.append(row)
+        b_eq.append(0.0 if t > 0 else start)
 
-        # upper limit within the hour: g s_t-1 + dT a p_t <= smax
-        r = np.zeros(n)
-        r[ip(t)] = dT * S['eta_charge']
+        # upper limit within the hour: gamma s_t-1 + dt alpha p_t <= smax
+        row = np.zeros(n)
+        row[i_p(t)] = dt * alpha
         if t > 0:
-            r[iS(t - 1)] = S['retention']
-            bub.append(S['soc_max'])
-        else:
-            bub.append(S['soc_max'] - S['retention'] * S['soc_start'])
-        Aub.append(r)
+            row[i_s(t - 1)] = gamma
+        A_ub.append(row)
+        b_ub.append(bat["soc_max"] - (0.0 if t > 0 else start))
 
-        # lower limit within the hour: g s_t-1 - dT b g_t >= smin
-        r = np.zeros(n)
-        r[ig(t)] = dT * S['inv_eta_discharge']
+        # lower limit within the hour: gamma s_t-1 - dt beta g_t >= smin
+        row = np.zeros(n)
+        row[i_g(t)] = dt * beta
         if t > 0:
-            r[iS(t - 1)] = -S['retention']
-            bub.append(-S['soc_min'])
-        else:
-            bub.append(-S['soc_min'] + S['retention'] * S['soc_start'])
-        Aub.append(r)
+            row[i_s(t - 1)] = -gamma
+        A_ub.append(row)
+        b_ub.append(-bat["soc_min"] + (0.0 if t > 0 else start))
 
-    bnd = [(0, S['p_charge_max'])] * T + [(0, S['p_discharge_max'])] * T + [(None, None)] * T
-    res = linprog(c, A_ub=np.array(Aub), b_ub=bub, A_eq=np.array(Aeq), b_eq=beq, bounds=bnd, method='highs')
-    return res, c
+    bounds = [(0, bat["p_charge_max"])] * T + [(0, bat["p_discharge_max"])] * T + [(None, None)] * T
+    res = linprog(cost, A_ub=np.array(A_ub), b_ub=b_ub, A_eq=np.array(A_eq), b_eq=b_eq, bounds=bounds, method="highs")
+    return res, cost
 
 
-def end_value(S, f1, f2):
-    """w' of battery S from its forecasts of today (f1) and tomorrow (f2); the mid rule."""
-    wfix = S["w_account"]
-    S = dict(S, w_account=0.0)                                      # energy left at hour 48 is worth nothing
+def end_value(bat, forecast_today, forecast_tomorrow):
+    """w' of battery bat from its forecasts of today and tomorrow (the mid rule, module docstring, step 2).
+    If the 48-hour plan cannot be solved, w' = the accounting value."""
+    w_fixed = bat["w_account"]
+    bat = dict(bat, w_account=0.0)                                  # energy left at hour 48 is worth nothing
 
     # 48-hour plan; s24 = planned energy at midnight
-    res, _ = self_schedule(S, np.concatenate([f1, f2]), 2 * T, DT)
+    res, _ = self_schedule(bat, np.concatenate([forecast_today, forecast_tomorrow]), 2 * T, DT)
     if res.status != 0:
-        return wfix
-    s24 = res.x[2 * 2 * T + T - 1]
-    dl = 0.01 * S["soc_max"]
+        return w_fixed
+    s24 = res.x[2 * (2 * T) + T - 1]                                # x = [p (48), g (48), s (48)]: s at hour 24
+    step = 0.01 * bat["soc_max"]
 
-    def cost(x0):
+    def cost_tomorrow(x0):
         """C(x0): cost of tomorrow's plan when today ends with x0 MWh."""
-        r, _ = self_schedule(dict(S, soc_start=float(np.clip(x0, S["soc_min"], S["soc_max"]))), f2, T, DT)
+        r, _ = self_schedule(dict(bat, soc_start=float(np.clip(x0, bat["soc_min"], bat["soc_max"]))), forecast_tomorrow, T, DT)
         return r.fun
 
     # value of one more MWh (w+) and of one MWh less (w-) at midnight; w' is their middle
-    c0 = cost(s24)
-    add = (c0 - cost(s24 + dl)) / dl * S["retention"] if s24 + dl <= S["soc_max"] else 0.0
-    rem = (cost(s24 - dl) - c0) / dl * S["retention"] if s24 - dl >= S["soc_min"] else add
-    return float(np.clip(0.5 * (add + rem), 0.0, VOLL))
+    c_mid = cost_tomorrow(s24)
+    w_plus = (c_mid - cost_tomorrow(s24 + step)) / step * bat["retention"] if s24 + step <= bat["soc_max"] else 0.0
+    w_minus = (cost_tomorrow(s24 - step) - c_mid) / step * bat["retention"] if s24 - step >= bat["soc_min"] else w_plus
+    return float(np.clip(0.5 * (w_plus + w_minus), 0.0, VOLL))
 
 
-def _polyhedron(S, lam, p, g, s, T, dT):
-    """Prop. 5: multipliers x = [pi (T), nu_up (T), nu_lo (T)] that make the plan (p, g, s) optimal at prices lam."""
-    a, b, gam, eps, zet = S['eta_charge'], S['inv_eta_discharge'], S['retention'], S['wear_charge'], S['wear_discharge']
-    sp = np.concatenate([[S['soc_start']], s])
-    U = [abs(gam * sp[t] + dT * a * p[t] - S['soc_max']) < 1e-6 for t in range(T)]   # upper SOC limit binding
-    L = [abs(gam * sp[t] - dT * b * g[t] - S['soc_min']) < 1e-6 for t in range(T)]   # lower SOC limit binding
+def _polyhedron(bat, prices, p, g, s, T, dt):
+    """Prop. 5: the multipliers x = [pi (T), nu_up (T), nu_lo (T)] that make the plan (p, g, s) optimal at the prices.
+    Returns the polyhedron as LP data (A_eq, b_eq, A_ub, b_ub, bounds) and the hours where the SOC limits bind."""
+    alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
+    eps, zeta = bat["wear_charge"], bat["wear_discharge"]
+    s_before = np.concatenate([[bat["soc_start"]], s])            # energy at the start of each hour
+    upper_binds = [abs(gamma * s_before[t] + dt * alpha * p[t] - bat["soc_max"]) < ON_LIMIT for t in range(T)]
+    lower_binds = [abs(gamma * s_before[t] - dt * beta * g[t] - bat["soc_min"]) < ON_LIMIT for t in range(T)]
 
-    nv = 3 * T
-    P = lambda t: t
-    NU = lambda t: T + t
-    NL = lambda t: 2 * T + t
-    Aeq, beq, Aub, bub = [], [], [], []
+    n = 3 * T
+    i_pi = lambda t: t
+    i_nu_up = lambda t: T + t
+    i_nu_lo = lambda t: 2 * T + t
+    A_eq, b_eq, A_ub, b_ub = [], [], [], []
 
-    # pi_T = w, and pi_t = gam (pi_t+1 - nu_up_t+1 + nu_lo_t+1): the value of stored energy carried backwards
-    r = np.zeros(nv)
-    r[P(T - 1)] = 1
-    Aeq.append(r)
-    beq.append(S['w_account'])
+    # pi_T = w, and pi_t = gamma (pi_t+1 - nu_up_t+1 + nu_lo_t+1): the value of stored energy carried backwards
+    row = np.zeros(n)
+    row[i_pi(T - 1)] = 1
+    A_eq.append(row)
+    b_eq.append(bat["w_account"])
     for t in range(T - 1):
-        r = np.zeros(nv)
-        r[P(t)] = 1
-        r[P(t + 1)] = -gam
-        r[NU(t + 1)] = gam
-        r[NL(t + 1)] = -gam
-        Aeq.append(r)
-        beq.append(0.0)
+        row = np.zeros(n)
+        row[i_pi(t)] = 1
+        row[i_pi(t + 1)] = -gamma
+        row[i_nu_up(t + 1)] = gamma
+        row[i_nu_lo(t + 1)] = -gamma
+        A_eq.append(row)
+        b_eq.append(0.0)
 
     # nu_up / nu_lo can only be positive in hours where the upper / lower SOC limit binds
-    bnd = [(None, None)] * T + [(0, None if U[t] else 0) for t in range(T)] + [(0, None if L[t] else 0) for t in range(T)]
+    bounds = ([(None, None)] * T + [(0, None if upper_binds[t] else 0) for t in range(T)]
+              + [(0, None if lower_binds[t] else 0) for t in range(T)])
 
-    # each hour, the plan must be optimal at lam: compare the price to charge u_t and to discharge c_t with lam_t
+    # each hour, the plan must be optimal at the price: compare the price to charge u_t and to discharge c_t with it
     for t in range(T):
-        u = np.zeros(nv)                                    # u_t = u.x + uc
-        u[P(t)] = a
-        u[NU(t)] = -a
-        uc = -eps
-        cc = np.zeros(nv)                                   # c_t = cc.x + ccc
-        cc[P(t)] = b
-        cc[NL(t)] = b
-        ccc = zet
+        u_row = np.zeros(n)                                 # u_t = u_row . x - eps
+        u_row[i_pi(t)] = alpha
+        u_row[i_nu_up(t)] = -alpha
+        u_const = -eps
+        c_row = np.zeros(n)                                 # c_t = c_row . x + zeta
+        c_row[i_pi(t)] = beta
+        c_row[i_nu_lo(t)] = beta
+        c_const = zeta
 
-        if p[t] < 1e-6:                                     # no charge:   u <= lam
-            Aub.append(u)
-            bub.append(lam[t] - uc)
-        elif p[t] > S['p_charge_max'] - 1e-6:                       # full charge: u >= lam
-            Aub.append(-u)
-            bub.append(-(lam[t] - uc))
-        else:                                               # partial:     u =  lam
-            Aeq.append(u)
-            beq.append(lam[t] - uc)
+        if p[t] < ON_LIMIT:                                         # no charge:   u <= price
+            A_ub.append(u_row)
+            b_ub.append(prices[t] - u_const)
+        elif p[t] > bat["p_charge_max"] - ON_LIMIT:                 # full charge: u >= price
+            A_ub.append(-u_row)
+            b_ub.append(-(prices[t] - u_const))
+        else:                                                       # partial:     u =  price
+            A_eq.append(u_row)
+            b_eq.append(prices[t] - u_const)
 
-        if g[t] < 1e-6:                                     # no discharge:   c >= lam
-            Aub.append(-cc)
-            bub.append(-(lam[t] - ccc))
-        elif g[t] > S['p_discharge_max'] - 1e-6:                       # full discharge: c <= lam
-            Aub.append(cc)
-            bub.append(lam[t] - ccc)
-        else:                                               # partial:        c =  lam
-            Aeq.append(cc)
-            beq.append(lam[t] - ccc)
+        if g[t] < ON_LIMIT:                                         # no discharge:   c >= price
+            A_ub.append(-c_row)
+            b_ub.append(-(prices[t] - c_const))
+        elif g[t] > bat["p_discharge_max"] - ON_LIMIT:              # full discharge: c <= price
+            A_ub.append(c_row)
+            b_ub.append(prices[t] - c_const)
+        else:                                                       # partial:        c =  price
+            A_eq.append(c_row)
+            b_eq.append(prices[t] - c_const)
 
-    return dict(Aeq=np.array(Aeq), beq=beq, Aub=np.array(Aub) if Aub else None, bub=bub or None, bnd=bnd, U=U, L=L)
+    return dict(A_eq=np.array(A_eq), b_eq=b_eq, A_ub=np.array(A_ub) if A_ub else None, b_ub=b_ub or None,
+                bounds=bounds, upper_binds=upper_binds, lower_binds=lower_binds)
 
 
 def _pi_range(poly, T, tol=1e-5):
-    """Range [lo, hi] of every pi_t over the polyhedron, and the vertices found. If the polyhedron is infeasible only
-    because the plan comes from an LP solved to ~1e-7, the equalities are widened by tol."""
+    """Range (lo, hi) of every pi_t over the polyhedron, and the vertices found (two per hour: min, max).
+    If the polyhedron is infeasible only because the plan comes from an LP solved to ~1e-7, the equalities are
+    widened by tol (relative) and the inequalities loosened by the same amount."""
 
-    def solve(P):
-        # minimise and maximise every pi_t; keep the vertices (pts) as well
-        out, pts = [], []
+    def min_max(P):
+        ranges, vertices = [], []
         for t in range(T):
-            for sgn in (1, -1):
-                e = np.zeros(3 * T)
-                e[t] = sgn
-                r = linprog(e, A_ub=P['Aub'], b_ub=P['bub'], A_eq=P['Aeq'], b_eq=P['beq'], bounds=P['bnd'], method='highs')
+            for sign in (1, -1):                    # minimise, then maximise pi_t
+                objective = np.zeros(3 * T)
+                objective[t] = sign
+                r = linprog(objective, A_ub=P["A_ub"], b_ub=P["b_ub"], A_eq=P["A_eq"], b_eq=P["b_eq"],
+                            bounds=P["bounds"], method="highs")
                 if r.status != 0:
                     return None, r.message
-                pts.append(r.x)
-            out.append((pts[-2][t], pts[-1][t]))
-        return (out, pts), None
+                vertices.append(r.x)
+            ranges.append((vertices[-2][t], vertices[-1][t]))
+        return (ranges, vertices), None
 
-    res, msg = solve(poly)
+    res, msg = min_max(poly)
     if res is None:
-        # widen every equality a = b into b - tl <= a <= b + tl, and every inequality by tl
-        Aeq, beq = np.asarray(poly['Aeq']), np.asarray(poly['beq'], float)
-        tl = tol * max(1.0, float(np.max(np.abs(poly['beq']))))
-        Aub = [Aeq, -Aeq]
-        bub = [beq + tl, -beq + tl]
-        if poly['Aub'] is not None:
-            Aub.append(np.asarray(poly['Aub']))
-            bub.append(np.asarray(poly['bub'], float) + tl)
-        res, msg2 = solve(dict(poly, Aeq=None, beq=None, Aub=np.vstack(Aub), bub=np.concatenate(bub)))
-        assert res is not None, f"{msg} (also with tol={tl:.1e}: {msg2})"
+        # widen every equality a = b into b - slack <= a <= b + slack, and every inequality by slack
+        A_eq, b_eq = np.asarray(poly["A_eq"]), np.asarray(poly["b_eq"], float)
+        slack = tol * max(1.0, float(np.max(np.abs(poly["b_eq"]))))
+        A_ub, b_ub = [A_eq, -A_eq], [b_eq + slack, -b_eq + slack]
+        if poly["A_ub"] is not None:
+            A_ub.append(np.asarray(poly["A_ub"]))
+            b_ub.append(np.asarray(poly["b_ub"], float) + slack)
+        res, msg2 = min_max(dict(poly, A_eq=None, b_eq=None, A_ub=np.vstack(A_ub), b_ub=np.concatenate(b_ub)))
+        assert res is not None, f"{msg} (also with slack={slack:.1e}: {msg2})"
     return res
 
 
 def _prelimit(poly, gamma, T):
     """Pre-limit vertex: pi_1 = its maximum, pi_t = clip(pi_{t-1}/gamma, lo_t, hi_t); nu_up, nu_lo then follow."""
-    rng, pts = _pi_range(poly, T)
+    ranges, vertices = _pi_range(poly, T)
 
     pi = np.empty(T)
-    pi[0] = rng[0][1]
+    pi[0] = ranges[0][1]
     for t in range(1, T):
-        lo, hi = rng[t]
+        lo, hi = ranges[t]
         pi[t] = min(max(pi[t - 1] / gamma, lo), hi)
 
-    # the jump of pi between two hours is taken by nu_up (upper limit binds) or nu_lo (lower limit binds)
+    # hour 1 takes nu from the vertex where pi_1 is largest; afterwards the jump of pi between two hours is taken
+    # by nu_up (upper limit binds) or nu_lo (lower limit binds)
     nu_up, nu_lo = np.zeros(T), np.zeros(T)
-    nu_up[0], nu_lo[0] = pts[1][T], pts[1][2 * T]
+    nu_up[0], nu_lo[0] = vertices[1][T], vertices[1][2 * T]
     for t in range(T - 1):
-        diff = pi[t + 1] - pi[t] / gamma
-        if poly["U"][t + 1]:
-            nu_up[t + 1] = max(0.0, diff)
-        elif poly["L"][t + 1]:
-            nu_lo[t + 1] = max(0.0, -diff)
+        jump = pi[t + 1] - pi[t] / gamma
+        if poly["upper_binds"][t + 1]:
+            nu_up[t + 1] = max(0.0, jump)
+        elif poly["lower_binds"][t + 1]:
+            nu_lo[t + 1] = max(0.0, -jump)
     return pi, nu_up, nu_lo
 
 
-def _bid(S, f):
-    """Plan at f, then the prices to charge (u) and to discharge (c) from the pre-limit multipliers."""
-    res, _ = self_schedule(S, f, T, DT)
+def _bid(bat, forecast):
+    """Plan at the forecast, then the prices to charge (u) and to discharge (c) from the pre-limit multipliers."""
+    res, _ = self_schedule(bat, forecast, T, DT)
     assert res.status == 0, res.message
     p, g, s = res.x[:T], res.x[T:2 * T], res.x[2 * T:]
-    pi, nu_up, nu_lo = _prelimit(_polyhedron(S, f, p, g, s, T, DT), S["retention"], T)
-    return dict(u=S["eta_charge"] * (pi - nu_up) - S["wear_charge"], c=S["wear_discharge"] + S["inv_eta_discharge"] * (pi + nu_lo), p0=p, g0=g)
+    pi, nu_up, nu_lo = _prelimit(_polyhedron(bat, forecast, p, g, s, T, DT), bat["retention"], T)
+    return dict(u=bat["eta_charge"] * (pi - nu_up) - bat["wear_charge"],
+                c=bat["wear_discharge"] + bat["inv_eta_discharge"] * (pi + nu_lo), p0=p, g0=g)
 
 
-def hourly_bids(S, f, e, d):
-    """Bid of battery e (index) on day d at forecast f; if the multipliers cannot be found, retry with a 1e-3 jitter.
+def hourly_bids(bat, forecast, e, d):
+    """Bid of battery e (index) on day d at its forecast. If the multipliers cannot be found, retry up to 4 times
+    with a 1e-3 EUR/MWh jitter on the forecast (seeded by day, battery and attempt).
     Returns dict(u, c, p0, g0) and the blocks sent to the market."""
-    for j in range(5):
+    for attempt in range(5):
+        jitter = np.random.default_rng([97, d, e, attempt]).uniform(-1e-3, 1e-3, T) if attempt else 0.0
         try:
-            b = _bid(S, f if j == 0 else f + np.random.default_rng([97, d, e, j]).uniform(-1e-3, 1e-3, T))
+            b = _bid(bat, forecast + jitter)
             break
         except AssertionError:
             pass

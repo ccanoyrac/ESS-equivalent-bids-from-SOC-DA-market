@@ -33,8 +33,8 @@ those of the current files. Non-ASCII characters in the code (Greek letters, das
 ASCII here.
 
 \textbf{Code review.} Step 1 (\code{m2/system.py}) gave readable names to the constants and variables of the system and
-to the keys of the battery and case dictionaries; see the glossary. The modules not yet reviewed still use short local
-names (for example \code{a, b, gam} in \code{owner.py}); they are renamed module by module.
+to the keys of the battery and case dictionaries; see the glossary. Steps 2 and 3 did the same for \code{m2/soc_design.py} and \code{m2/owner.py}. The modules not yet reviewed still use short
+local names (for example in \code{hourly_market.py}); they are renamed module by module.
 \end{titlepage}
 """
 
@@ -240,28 +240,28 @@ add(id="sd_clear", title="clear\\_day(case, soc\\_start, w\\_end)", target=("f",
     steps=[r"copy with the start energies and end values; add the shedding block; \code{solve}",
            r"schedules $p, g, s$ and the load shed from the solution", r"$SW = -(\text{cost} + \sum_e w'_e\gamma_e^T s_{e,0})$; $SW^{\text{no}}$: the same LP without the batteries"])
 
-add(id="ow_self", title="self\\_schedule(S, lam, T, dT)", target=("f", "m2/owner.py", "self_schedule"),
+add(id="ow_self", title="self\\_schedule(bat, prices, T, dt)", target=("f", "m2/owner.py", "self_schedule"),
     what="The battery's optimal plan as a price taker at prices $\\lambda$ (its own forecast).",
     inp="battery, prices, horizon", out=r"scipy result ($x=[p, g, s]$), cost vector", called=r"\code{end_value}, \code{_bid}",
     model=r"$\min\sum_t\Delta t[(\varepsilon+\lambda_t)p_t+(\zeta-\lambda_t)g_t]-w s_T$ s.t. SOC rows",
     steps=[r"costs $\Delta t(\varepsilon+\lambda_t)$ on $p_t$, $\Delta t(\zeta-\lambda_t)$ on $g_t$, $-w$ on $s_T$",
            r"each hour: SOC dynamics, upper and lower limits within the hour", r"bounds $0\le p\le\bar p$, $0\le g\le\bar g$; HiGHS"])
-add(id="ow_end", title="end\\_value(S, f1, f2)", target=("f", "m2/owner.py", "end_value"),
+add(id="ow_end", title="end\\_value(bat, forecast\\_today, forecast\\_tomorrow)", target=("f", "m2/owner.py", "end_value"),
     what=r"$w'$ of a battery from its forecasts of today and tomorrow: the middle of the values of one MWh more and one MWh less at midnight in its 48-hour plan.",
     inp=r"battery, $f^1$, $f^2$", out=r"$w'$", called=r"\code{world_a.py}, \code{world_b.py}, timing",
     model=r"$w'=\tfrac12(w^++w^-)$", steps=[r"energy at hour 48 worth 0; 48-hour plan at $(f^1,f^2)$; if it fails, $w'=\bar w$",
            r"$s_{24}$ = planned energy at midnight; $\delta = 1\%\ \bar s$", r"$C(x)$ = cost of tomorrow's 24-hour plan from $x$ MWh",
            r"$w^+=(C(s_{24})-C(s_{24}+\delta))/\delta$, $w^-=(C(s_{24}-\delta)-C(s_{24}))/\delta$ (times $\gamma$)",
            r"$w'=\mathrm{clip}(\tfrac12(w^++w^-),0,\mathrm{VOLL})$"],
-    vars=[("wfix", "accounting value (returned if the LP fails)", r"$\bar w$"), ("s24", "planned energy at midnight", "$s_{24}$"),
-          ("dl", "step of one more / less energy", r"$\delta$"), ("cost(x0)", "cost of tomorrow from $x_0$", "$C(x_0)$"),
-          ("add, rem", "value of one MWh more / less", r"$w^+,\ w^-$")])
-add(id="ow_poly", title="\\_polyhedron(S, lam, p, g, s, T, dT)", target=("f", "m2/owner.py", "_polyhedron"),
+    vars=[("w_fixed", "accounting value (returned if the LP fails)", r"$\bar w$"), ("s24", "planned energy at midnight", "$s_{24}$"),
+          ("step", "one more / less energy", r"$\delta$"), ("cost_tomorrow(x0)", "cost of tomorrow from $x_0$", "$C(x_0)$"),
+          ("w_plus, w_minus", "value of one MWh more / less", r"$w^+,\ w^-$")])
+add(id="ow_poly", title="\\_polyhedron(bat, prices, p, g, s, T, dt)", target=("f", "m2/owner.py", "_polyhedron"),
     what="Prop. 5 of the note: the multipliers $(\\pi,\\nu^\\uparrow,\\nu^\\downarrow)$ that make the plan optimal at the prices.",
-    out="rows and bounds of the polyhedron; binding limits $U$, $L$", called=r"\code{_bid}",
+    out="rows and bounds of the polyhedron; hours where the limits bind (\\code{upper_binds}, \\code{lower_binds})", called=r"\code{_bid}",
     model=r"$\pi_T=w$, $\pi_t=\gamma(\pi_{t+1}-\nu^\uparrow_{t+1}+\nu^\downarrow_{t+1})$; $u_t\lessgtr\lambda_t$, $c_t\lessgtr\lambda_t$",
-    steps=[r"$U_t$, $L_t$: hours where the upper / lower SOC limit binds", r"$\pi_T=w$ and the backward recursion of $\pi$",
-           r"$\nu^\uparrow_t>0$ only if $U_t$, $\nu^\downarrow_t>0$ only if $L_t$",
+    steps=[r"\code{upper_binds}, \code{lower_binds}: hours where the upper / lower SOC limit binds (within \code{ON_LIMIT} $=10^{-6}$)", r"$\pi_T=w$ and the backward recursion of $\pi$",
+           r"$\nu^\uparrow_t>0$ only where the upper limit binds, $\nu^\downarrow_t>0$ only where the lower one binds",
            r"each hour: no / full / partial charge gives $u_t\le$, $\ge$, $=\lambda_t$; likewise $c_t$ for discharge"])
 add(id="ow_range", title="\\_pi\\_range(poly, T, tol)", target=("f", "m2/owner.py", "_pi_range"),
     what=r"Range $[\underline\pi_t,\bar\pi_t]$ of every $\pi_t$ over the polyhedron ($2T$ LPs). If it is infeasible only by solver tolerance, the rows are widened by $10^{-5}$.",
@@ -269,10 +269,10 @@ add(id="ow_range", title="\\_pi\\_range(poly, T, tol)", target=("f", "m2/owner.p
 add(id="ow_pre", title="\\_prelimit(poly, gamma, T)", target=("f", "m2/owner.py", "_prelimit"),
     what="The pre-limit vertex of the polyhedron.", called=r"\code{_bid}",
     model=r"$\pi_1=\bar\pi_1$, $\pi_t=\mathrm{clip}(\pi_{t-1}/\gamma,\underline\pi_t,\bar\pi_t)$; jumps taken by $\nu^\uparrow$ or $\nu^\downarrow$")
-add(id="ow_bid", title="\\_bid(S, f)", target=("f", "m2/owner.py", "_bid"),
+add(id="ow_bid", title="\\_bid(bat, forecast)", target=("f", "m2/owner.py", "_bid"),
     what="Plan at the forecast, then the bid prices from the pre-limit multipliers.", out=r"\code{u}, \code{c}, \code{p0}, \code{g0}",
-    called=r"\code{hourly_bids}", model=r"$u_t=a(\pi_t-\nu^\uparrow_t)-\varepsilon$, $c_t=\zeta+b(\pi_t+\nu^\downarrow_t)$")
-add(id="ow_hb", title="hourly\\_bids(S, f, e, d)", target=("f", "m2/owner.py", "hourly_bids"),
+    called=r"\code{hourly_bids}", model=r"$u_t=\alpha(\pi_t-\nu^\uparrow_t)-\varepsilon$, $c_t=\zeta+\beta(\pi_t+\nu^\downarrow_t)$")
+add(id="ow_hb", title="hourly\\_bids(bat, forecast, e, d)", target=("f", "m2/owner.py", "hourly_bids"),
     what=r"The bid of battery $e$ on day $d$: one block per hour and direction with the planned quantity, $\delta$ more attractive than its price; retries with a $10^{-3}$ jitter if the multipliers cannot be found.",
     out=r"(\code{u, c, p0, g0}), blocks", called=r"\code{world_b.py}, \code{offers.rebuild}, timing",
     model=r"charge $p^0_t$ at $u_t+\delta$; discharge $g^0_t$ at $c_t-\delta$")
