@@ -38,8 +38,9 @@ Step & Module and what changed & Results\\\midrule
 in every module, script and in the notebook; options of the runs (\code{--run-name}, \code{--first-day}, \dots); names of \code{run_all.py} and the restart fix (Section 5) & identical\\
 2 & \code{m2/soc_design.py}: names inside the LP builder (\code{column}, \code{add_var}, \code{eq_rows}, \dots), variable keys (\code{gen}, \code{charge}, \code{discharge}, \code{soc}), arguments of \code{clear_day} (\code{soc_start}, \code{w_end}); the LP without storage now reuses the shedding block instead of adding a second one (never used) & identical\\
 3 & \code{m2/owner.py}: arguments (\code{bat}, \code{prices}, \code{forecast_today}, \dots), locals (\code{alpha}, \code{beta}, \code{gamma}, \code{w_plus}, \code{w_minus}), keys of the polyhedron (\code{A_eq}, \dots, \code{upper_binds}, \code{lower_binds}), tolerance \code{ON_LIMIT}; notebook: two cells still used the old keys \code{s0}, \code{w} (fixed; their outputs need a rerun) & identical\\
-4 & \code{m2/lear.py} & next\\
-5--6 & \code{hourly_market.py}, \code{world_a.py} / \code{world_b.py} / \code{experiment.py} & --\\
+4 & \code{m2/lear.py}: attributes (\code{demand}, \code{renewables}, \code{weekday}), input builders (\code{_inputs_today}, \code{_inputs_tomorrow}), locals of \code{_fit_predict} (\code{median}, \code{P_scaled}, \code{X_train}, \code{x_target}, \code{scaler}), constant \code{MIN_TRAIN_DAYS} & identical\\
+5 & \code{m2/hourly_market.py} & next\\
+6 & \code{world_a.py} / \code{world_b.py} / \code{experiment.py} / \code{run_all.py} & --\\
 \bottomrule\end{tabularx}
 
 \section{Folder structure and how the parts connect}
@@ -180,15 +181,15 @@ $\min\sum_t(\varepsilon+\hat\lambda_t)p_t+(\zeta-\hat\lambda_t)g_t-w's_{24}$ $\R
 1 & Goal: the 24 prices $\lambda_{d,h}$ of day $d$ from prices up to $d-1$ and the demand and renewables of day $d$ (known). &
 \code{Lear(demand, renewables, weekday)} \lns{<<L:le_in>>}; price history \code{P} of the owner's world\\
 2 & \textbf{Training days}: the last $W$ days $j\in[d-W,d-1]$, refitted every day; fewer than 14: yesterday's price. &
-\code{forecast} \lns{<<L:le_fc>>}: \code{days = max(7, d-W) .. d-1}; \code{forecast_next} \lns{<<L:le_fn>>}: up to $d-2$, targets $j+1$\\
+\code{forecast} \lns{<<L:le_fc>>}: \code{train_days = max(7, d-W) .. d-1}; \code{forecast_next} \lns{<<L:le_fn>>}: up to $d-2$, targets $j+1$\\
 3 & \textbf{Transform}: $\tilde p=\mathrm{asinh}((p-m)/\mathrm{MAD})$ with the median and MAD of the window. &
-\code{_fit_predict} \lns{<<L:le_fp>>}: \code{med}, \code{mad}, \code{Pt = arcsinh((P-med)/mad)}\\
+\code{_fit_predict} \lns{<<L:le_fp>>}: \code{median}, \code{mad}, \code{P_scaled = arcsinh((P-median)/mad)}\\
 4 & \textbf{Inputs} $x_d=(\tilde p_{d-1},\tilde p_{d-2},\tilde p_{d-7},\min/\max\tilde p_{d-1},D_d,R_d,\text{weekday}_d)$ (129, weekday as 7 dummies); tomorrow: $\tilde p_{d-6}$ and the data of $d+1$. Standardised. &
-\code{_x(Pt, j)}, \code{_x_next(Pt, j)}; \code{StandardScaler}\\
+\code{_inputs_today(P_scaled, j)}, \code{_inputs_tomorrow(P_scaled, j)}; \code{StandardScaler}\\
 5 & \textbf{One LASSO per hour}: $\min\frac1{2n}\sum_j(\tilde p_{j,h}-\beta_{0h}-\beta_h^\top x_j)^2+\alpha_h\|\beta_h\|_1$, $\alpha_h$ by 5-fold CV over 20 values. &
-\code{_fit_hour(X, y, xq)} \lns{<<L:le_fit>>}: \code{LassoCV(cv=5, alphas=20, max_iter=3000, random_state=0)}\\
+\code{_fit_hour(X_train, y_train, x_target)} \lns{<<L:le_fit>>}: \code{LassoCV(cv=5, alphas=20, max_iter=3000, random_state=0)}\\
 6 & \textbf{Forecast}: $\hat\lambda_{d,h}=m+\mathrm{MAD}\sinh(\hat\beta_{0h}+\hat\beta_h^\top x_d)$, limited to $[0,\mathrm{VOLL}]$. &
-\code{clip(sinh(y)*mad + med, 0, VOLL)}\\
+\code{clip(sinh(y)*mad + median, 0, VOLL)}\\
 \bottomrule\end{longtable}
 
 \subsection{World B: \code{world_b.py}}
@@ -248,7 +249,7 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 \code{self_schedule(bat, prices, T, dt)} & owner <<L:ow_self>> & the battery's plan at \code{prices}; variables $[p, g, s]$\\
 \code{end_value(bat, today, tomorrow)} & <<L:ow_end>> & $w'=(w^++w^-)/2$; \code{s24}, \code{step}, \code{cost_tomorrow(x0)}, \code{w_plus}, \code{w_minus}\\
 \code{_polyhedron}, \code{_pi_range}, \code{_prelimit}, \code{_bid} & <<L:ow_poly>>, <<L:ow_range>>, <<L:ow_pre>>, <<L:ow_bid>> & multipliers that support the plan, their range, the pre-limit vertex, the prices $u, c$\\
-\code{Lear(demand, renewables, weekday)} & lear <<L:le_in>> & inputs known for every day of the run; \code{_x}, \code{_x_next}\\
+\code{Lear(demand, renewables, weekday)} & lear <<L:le_in>> & inputs known for every day of the run; \code{_inputs_today}, \code{_inputs_tomorrow}\\
 \code{forecast}, \code{forecast_next} & <<L:le_fc>>, <<L:le_fn>> & today's prices; tomorrow's, made on day $d$\\
 \code{_fit_predict}, \code{_fit_hour} & <<L:le_fp>>, <<L:le_fit>> & transform, standardisation, 24 LASSO fits, back-transform\\
 \bottomrule\end{tabularx}

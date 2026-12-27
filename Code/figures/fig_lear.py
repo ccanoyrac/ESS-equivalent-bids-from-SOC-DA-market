@@ -40,8 +40,8 @@ def fit(d, keep=False):
     mad = max(np.median(np.abs(hist - med)), 1.0)
     Pt = np.arcsinh((P - med) / mad)
 
-    X = np.array([LE._x(Pt, j) for j in days])
-    xq = LE._x(Pt, d)
+    X = np.array([LE._inputs_today(Pt, j) for j in days])
+    xq = LE._inputs_today(Pt, d)
     sc = StandardScaler().fit(X)
     Xs = sc.transform(X)
     xqs = sc.transform(xq[None, :])[0]

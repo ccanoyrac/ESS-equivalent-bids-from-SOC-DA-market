@@ -33,7 +33,7 @@ those of the current files. Non-ASCII characters in the code (Greek letters, das
 ASCII here.
 
 \textbf{Code review.} Step 1 (\code{m2/system.py}) gave readable names to the constants and variables of the system and
-to the keys of the battery and case dictionaries; see the glossary. Steps 2 and 3 did the same for \code{m2/soc_design.py} and \code{m2/owner.py}. The modules not yet reviewed still use short
+to the keys of the battery and case dictionaries; see the glossary. Steps 2 to 4 did the same for \code{m2/soc_design.py}, \code{m2/owner.py} and \code{m2/lear.py}. The modules not yet reviewed still use short
 local names (for example in \code{hourly_market.py}); they are renamed module by module.
 \end{titlepage}
 """
@@ -77,7 +77,7 @@ GLOSSARY = [
 CHECK_FILES = ["run_all.py", "m2/experiment.py", "m2/system.py", "m2/soc_design.py", "m2/owner.py", "m2/lear.py",
                "m2/hourly_market.py", "figures/offers.py", "tests/test_reproduce.py"]
 COVERED_BY_CLASS = {"_LP"}          # its small methods are listed with the class
-EXTRA_OK = {"Lear", "Lear.__init__", "Lear._x", "Lear._x_next", "_median_where", "_style"}
+EXTRA_OK = {"Lear", "Lear.__init__", "Lear._inputs_today", "Lear._inputs_tomorrow", "_median_where", "_style"}
 
 E = []
 
@@ -277,19 +277,19 @@ add(id="ow_hb", title="hourly\\_bids(bat, forecast, e, d)", target=("f", "m2/own
     out=r"(\code{u, c, p0, g0}), blocks", called=r"\code{world_b.py}, \code{offers.rebuild}, timing",
     model=r"charge $p^0_t$ at $u_t+\delta$; discharge $g^0_t$ at $c_t-\delta$")
 
-add(id="le_fit", title="\\_fit\\_hour(X, y, xq)", target=("f", "m2/lear.py", "_fit_hour"),
+add(id="le_fit", title="\\_fit\\_hour(X\\_train, y\\_train, x\\_target)", target=("f", "m2/lear.py", "_fit_hour"),
     what="LASSO of one delivery hour, penalty by 5-fold cross-validation over 20 values; prediction at the inputs of the day.",
     called=r"\code{Lear._fit_predict}", model=r"$\min\frac1{2n}\sum_j(\tilde p_{j,h}-\beta_{0h}-\beta_h^\top x_j)^2+\alpha_h\|\beta_h\|_1$")
-add(id="le_in", title="Lear: inputs", target=("b", "m2/lear.py", r"^class Lear", r"np.eye\(7\)\[self.DOW\[n\]\]"),
-    what="The object keeps demand, renewables and weekday of the simulated days; \\code{_x} and \\code{_x_next} build the 129 inputs of a target day.",
+add(id="le_in", title="Lear: inputs", target=("b", "m2/lear.py", r"^class Lear", r"np.eye\(7\)\[self.weekday\[n\]\]"),
+    what="The object keeps demand, renewables and weekday of the simulated days; \\code{_inputs_today} and \\code{_inputs_tomorrow} build the 129 inputs of a target day.",
     model=r"$x_d=(\tilde p_{d-1},\tilde p_{d-2},\tilde p_{d-7},\min/\max\tilde p_{d-1},D_d,R_d,\text{weekday}_d)$; tomorrow: $\tilde p_{d-6}$ and day $d+1$")
-add(id="le_fp", title="Lear.\\_fit\\_predict(P, d, W, days, feats, target)", target=("f", "m2/lear.py", "Lear._fit_predict"),
+add(id="le_fp", title="Lear.\\_fit\\_predict(P, d, W, train\\_days, inputs\\_of, targets)", target=("f", "m2/lear.py", "Lear._fit_predict"),
     what="Fits the 24 hourly models on the training days and predicts day $d$.", called=r"\code{forecast}, \code{forecast_next}",
     steps=[r"median $m$ and MAD of the window; $\tilde p=\mathrm{asinh}((p-m)/\mathrm{MAD})$",
            r"inputs of the training days and of day $d$, standardised", r"one LASSO per hour (\code{_fit_hour})",
            r"$\hat\lambda=\mathrm{clip}(m+\mathrm{MAD}\sinh(\hat y),0,\mathrm{VOLL})$"])
 add(id="le_fc", title="Lear.forecast(P, d, W)", target=("f", "m2/lear.py", "Lear.forecast"),
-    what="Today's prices from the history $P[{:}d]$, window $W$ days; fewer than 14 training days: yesterday's prices.",
+    what="Today's prices from the history $P[{:}d]$, window $W$ days; fewer than \code{MIN_TRAIN_DAYS} $=14$ training days: yesterday's prices.",
     called=r"\code{world_a.py}, \code{world_b.py}")
 add(id="le_fn", title="Lear.forecast\\_next(P, d, W)", target=("f", "m2/lear.py", "Lear.forecast_next"),
     what="Tomorrow's prices made on day $d$ (direct model: targets $j+1$ with inputs known on day $j$).",
