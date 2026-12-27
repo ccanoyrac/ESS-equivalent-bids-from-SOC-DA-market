@@ -7,6 +7,8 @@
    shed at VOLL, and a surplus of battery injection is spilled (reported, not priced).
 3. welfare: SW = -(generation cost + PSI x redispatched MWh + VOLL x shed MWh + battery wear) + sum_e w_e s_eT,
    at the batteries' true data; profit of each battery at the day-ahead price, with the imbalance premium.
+
+Battery notation as in owner.py: alpha (eta_charge), beta (inv_eta_discharge), gamma (retention).
 """
 import numpy as np
 from scipy.optimize import linprog
@@ -15,179 +17,186 @@ from . import T, DT, VOLL, PSI
 
 
 def _clear_hour(case, t, blocks, voll):
-    """Variables: generator blocks, then per battery its charge blocks and its discharge blocks, then shedding."""
-    D = float(case["D"][0, t])
-    c, bounds, bal = [], [], []
+    """Merit-order clearing of hour t. Variables: generator blocks, then per battery its charge blocks and its
+    discharge blocks, then shedding. Returns (price, generator blocks, charge and discharge of each battery, shedding)."""
+    demand = float(case["D"][0, t])
+    cost, bounds, balance_row = [], [], []
 
     # generator blocks: supply at their marginal cost
-    for G in case["generators"]:
-        for cost, qb in G["blocks"]:
-            c.append(cost)
-            bounds.append((0, qb[t]))
-            bal.append(1.0)
-    n_gen = len(c)
+    for gen in case["generators"]:
+        for block_cost, block_mw in gen["blocks"]:
+            cost.append(block_cost)
+            bounds.append((0, block_mw[t]))
+            balance_row.append(1.0)
+    n_gen = len(cost)
 
     # batteries: charge bids are demand (negative cost = willingness to pay), discharge offers are supply
-    sl_p, sl_g = [], []
-    for eb in blocks:
-        a = len(c)
-        for price, qty in eb["charge"][t]:
-            c.append(-price)
+    charge_cols, discharge_cols = [], []          # columns of each battery's charge / discharge blocks
+    for bat_blocks in blocks:
+        first = len(cost)
+        for price, qty in bat_blocks["charge"][t]:
+            cost.append(-price)
             bounds.append((0, max(qty, 0.0)))
-            bal.append(-1.0)
-        sl_p.append(slice(a, len(c)))
+            balance_row.append(-1.0)
+        charge_cols.append(slice(first, len(cost)))
 
-        a = len(c)
-        for price, qty in eb["discharge"][t]:
-            c.append(price)
+        first = len(cost)
+        for price, qty in bat_blocks["discharge"][t]:
+            cost.append(price)
             bounds.append((0, max(qty, 0.0)))
-            bal.append(1.0)
-        sl_g.append(slice(a, len(c)))
+            balance_row.append(1.0)
+        discharge_cols.append(slice(first, len(cost)))
 
     # load shedding at VOLL keeps every hour feasible
-    c.append(voll)
-    bounds.append((0, D))
-    bal.append(1.0)
+    cost.append(voll)
+    bounds.append((0, demand))
+    balance_row.append(1.0)
 
-    res = linprog(c, A_eq=[bal], b_eq=[D], bounds=bounds, method="highs")
+    # one balance row: supply - charge = demand; its dual is the price
+    res = linprog(cost, A_eq=[balance_row], b_eq=[demand], bounds=bounds, method="highs")
     assert res.status == 0, res.message
-    return (res.eqlin.marginals[0], np.array(res.x[:n_gen]), [float(sum(res.x[s])) for s in sl_p],
-            [float(sum(res.x[s])) for s in sl_g], float(res.x[-1]))
+    return (res.eqlin.marginals[0], np.array(res.x[:n_gen]), [float(sum(res.x[cols])) for cols in charge_cols],
+            [float(sum(res.x[cols])) for cols in discharge_cols], float(res.x[-1]))
 
 
 def clear_day(case, blocks, voll=VOLL):
-    """Day-ahead result: price (T), generator blocks (n x T), charge and discharge of every battery, shedding."""
-    n_gen = sum(len(G["blocks"]) for G in case["generators"])
-    E = len(blocks)
-    out = dict(lam=np.zeros(T), q=np.zeros((n_gen, T)), p=[np.zeros(T) for _ in range(E)], g=[np.zeros(T) for _ in range(E)],
-               shed=np.zeros(T))
+    """Day-ahead result: price lam (T), generator blocks q (blocks x T), charge p and discharge g of every battery,
+    shedding."""
+    n_gen = sum(len(gen["blocks"]) for gen in case["generators"])
+    n_bat = len(blocks)
+    out = dict(lam=np.zeros(T), q=np.zeros((n_gen, T)), p=[np.zeros(T) for _ in range(n_bat)],
+               g=[np.zeros(T) for _ in range(n_bat)], shed=np.zeros(T))
 
     for t in range(T):
         lam, q, p, g, shed = _clear_hour(case, t, blocks, voll)
         out["lam"][t] = lam
         out["q"][:, t] = q
         out["shed"][t] = shed
-        for e in range(E):
+        for e in range(n_bat):
             out["p"][e][t] = p[e]
             out["g"][e][t] = g[e]
     return out
 
 
-def repair(S, p_da, g_da):
-    """SOC-feasible (p, g, s) closest to the day-ahead schedule in L1 distance; also the MWh not delivered."""
-    a, b, gam = S["eta_charge"], S["inv_eta_discharge"], S["retention"]
-    n = 7 * T                               # p, g, s, then up/down deviations of p and of g
-    c = np.zeros(n)
-    c[3 * T:] = 1.0                         # minimise the total deviation
+def repair(bat, p_da, g_da):
+    """SOC-feasible (p, g, s) closest to the day-ahead schedule in L1 distance; also the MWh not delivered.
+    x = [p (T), g (T), s (T), p_up, p_down, g_up, g_down (T each)]: the deviations from what was sold."""
+    alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
+    n = 7 * T
+    cost = np.zeros(n)
+    cost[3 * T:] = 1.0                       # minimise the total deviation
 
-    Aeq, beq, Aub, bub = [], [], [], []
+    A_eq, b_eq, A_ub, b_ub = [], [], [], []
     for t in range(T):
-        # p_t - dev_up + dev_down = what was sold; the same for g_t
-        r = np.zeros(n)
-        r[t] = 1.0
-        r[3 * T + t] = -1.0
-        r[4 * T + t] = 1.0
-        Aeq.append(r)
-        beq.append(p_da[t])
+        # p_t - p_up + p_down = what was sold; the same for g_t
+        row = np.zeros(n)
+        row[t] = 1.0
+        row[3 * T + t] = -1.0
+        row[4 * T + t] = 1.0
+        A_eq.append(row)
+        b_eq.append(p_da[t])
 
-        r = np.zeros(n)
-        r[T + t] = 1.0
-        r[5 * T + t] = -1.0
-        r[6 * T + t] = 1.0
-        Aeq.append(r)
-        beq.append(g_da[t])
+        row = np.zeros(n)
+        row[T + t] = 1.0
+        row[5 * T + t] = -1.0
+        row[6 * T + t] = 1.0
+        A_eq.append(row)
+        b_eq.append(g_da[t])
 
         # SOC dynamics and the energy limits, as in the owner's plan (owner.self_schedule)
-        r = np.zeros(n)
-        r[2 * T + t] = 1.0
-        r[t] = -DT * a
-        r[T + t] = DT * b
+        row = np.zeros(n)
+        row[2 * T + t] = 1.0
+        row[t] = -DT * alpha
+        row[T + t] = DT * beta
         if t > 0:
-            r[2 * T + t - 1] = -gam
-            beq.append(0.0)
+            row[2 * T + t - 1] = -gamma
+            b_eq.append(0.0)
         else:
-            beq.append(gam * S["soc_start"])
-        Aeq.append(r)
+            b_eq.append(gamma * bat["soc_start"])
+        A_eq.append(row)
 
-        r = np.zeros(n)
-        r[t] = DT * a
+        row = np.zeros(n)
+        row[t] = DT * alpha
         if t > 0:
-            r[2 * T + t - 1] = gam
-            bub.append(S["soc_max"])
+            row[2 * T + t - 1] = gamma
+            b_ub.append(bat["soc_max"])
         else:
-            bub.append(S["soc_max"] - gam * S["soc_start"])
-        Aub.append(r)
+            b_ub.append(bat["soc_max"] - gamma * bat["soc_start"])
+        A_ub.append(row)
 
-        r = np.zeros(n)
-        r[T + t] = DT * b
+        row = np.zeros(n)
+        row[T + t] = DT * beta
         if t > 0:
-            r[2 * T + t - 1] = -gam
-            bub.append(-S["soc_min"])
+            row[2 * T + t - 1] = -gamma
+            b_ub.append(-bat["soc_min"])
         else:
-            bub.append(-S["soc_min"] + gam * S["soc_start"])
-        Aub.append(r)
+            b_ub.append(-bat["soc_min"] + gamma * bat["soc_start"])
+        A_ub.append(row)
 
-    bnd = [(0, S["p_charge_max"])] * T + [(0, S["p_discharge_max"])] * T + [(None, None)] * T + [(0, None)] * (4 * T)
-    res = linprog(c, A_ub=np.array(Aub), b_ub=bub, A_eq=np.array(Aeq), b_eq=beq, bounds=bnd, method="highs")
+    bounds = [(0, bat["p_charge_max"])] * T + [(0, bat["p_discharge_max"])] * T + [(None, None)] * T + [(0, None)] * (4 * T)
+    res = linprog(cost, A_ub=np.array(A_ub), b_ub=b_ub, A_eq=np.array(A_eq), b_eq=b_eq, bounds=bounds, method="highs")
     assert res.status == 0, res.message
     return res.x[:T], res.x[T:2 * T], res.x[2 * T:3 * T], DT * float(np.sum(res.x[3 * T:]))
 
 
-def _redispatch(case, t, q0, need, psi, voll):
-    """Generators move from q0 to supply `need` MW; returns (q_rt, shed, MW moved, spilled MW)."""
+def _redispatch(case, t, q_da, need, psi, voll):
+    """Generators move from their day-ahead blocks q_da to supply `need` MW; returns (q_rt, shed, MW moved, spilled MW)."""
     spill = 0.0
     if need < -1e-9:                        # batteries inject more than demand: the surplus is spilled
         spill, need = -need, 0.0
     need = max(need, 0.0)
 
     # variables: up moves (cost + psi), down moves (psi - cost, the fuel saved is returned), shedding (VOLL)
-    costs = np.array([cost for G in case["generators"] for cost, _ in G["blocks"]])
-    caps = np.array([qb[t] for G in case["generators"] for _, qb in G["blocks"]])
-    q0 = np.asarray(q0)
-    n = len(costs)
-    c = np.concatenate([costs + psi, psi - costs, [voll]])
-    bounds = [(0, caps[j] - q0[j]) for j in range(n)] + [(0, q0[j]) for j in range(n)] + [(0, None)]
+    block_cost = np.array([c for gen in case["generators"] for c, _ in gen["blocks"]])
+    block_cap = np.array([mw[t] for gen in case["generators"] for _, mw in gen["blocks"]])
+    q_da = np.asarray(q_da)
+    n = len(block_cost)
+    cost = np.concatenate([block_cost + psi, psi - block_cost, [voll]])
+    bounds = [(0, block_cap[j] - q_da[j]) for j in range(n)] + [(0, q_da[j]) for j in range(n)] + [(0, None)]
 
-    res = linprog(c, A_eq=[np.concatenate([np.ones(n), -np.ones(n), [1.0]])], b_eq=[need - float(q0.sum())],
+    # balance: day-ahead generation + up - down + shed = need
+    res = linprog(cost, A_eq=[np.concatenate([np.ones(n), -np.ones(n), [1.0]])], b_eq=[need - float(q_da.sum())],
                   bounds=bounds, method="highs")
     assert res.status == 0, res.message
-    up, dn = res.x[:n], res.x[n:2 * n]
-    return q0 + up - dn, float(res.x[2 * n]), float(np.sum(up) + np.sum(dn)), spill
+    up, down = res.x[:n], res.x[n:2 * n]
+    return q_da + up - down, float(res.x[2 * n]), float(np.sum(up) + np.sum(down)), spill
 
 
 def evaluate(case, blocks, psi=PSI, voll=VOLL):
     """Day-ahead clearing, real time and realised welfare of one day (batteries as in case['ess'], true data)."""
-    ess = case["ess"]
-    E = len(blocks)
+    batteries = case["ess"]
+    n_bat = len(blocks)
 
     # day ahead, then each battery repairs its schedule
     da = clear_day(case, blocks, voll)
-    rep = [repair(ess[e], da["p"][e], da["g"][e]) for e in range(E)]
-    p_rt, g_rt, s_rt = [r[0] for r in rep], [r[1] for r in rep], [r[2] for r in rep]
+    repaired = [repair(batteries[e], da["p"][e], da["g"][e]) for e in range(n_bat)]
+    p_rt, g_rt, s_rt = [r[0] for r in repaired], [r[1] for r in repaired], [r[2] for r in repaired]
 
     # each hour, the generators cover what the batteries really do
     q_rt = np.zeros(da["q"].shape)
     shed, moved, spill = np.zeros(T), np.zeros(T), 0.0
     for t in range(T):
-        need = case["D"][0, t] - sum(g_rt[e][t] for e in range(E)) + sum(p_rt[e][t] for e in range(E))
-        q_rt[:, t], shed[t], moved[t], sp = _redispatch(case, t, da["q"][:, t], need, psi, voll)
-        spill += sp
+        need = case["D"][0, t] - sum(g_rt[e][t] for e in range(n_bat)) + sum(p_rt[e][t] for e in range(n_bat))
+        q_rt[:, t], shed[t], moved[t], spilled = _redispatch(case, t, da["q"][:, t], need, psi, voll)
+        spill += spilled
 
-    # welfare components (EUR); term = value of the energy left at midnight
-    costs = [cost for G in case["generators"] for cost, _ in G["blocks"]]
-    w = dict(gen=DT * float(sum(costs[j] * q_rt[j].sum() for j in range(len(costs)))),
-             red=psi * DT * float(moved.sum()), shed=voll * DT * float(shed.sum()),
-             deg=DT * float(sum(S["wear_charge"] * p_rt[e].sum() + S["wear_discharge"] * g_rt[e].sum() for e, S in enumerate(ess[:E]))),
-             term=float(sum(S["w_account"] * s_rt[e][-1] for e, S in enumerate(ess[:E]))))
-    w["SW"] = -(w["gen"] + w["red"] + w["shed"] + w["deg"] - w["term"])
+    # welfare components (EUR); term = value of the energy left at midnight, at the accounting value
+    block_cost = [c for gen in case["generators"] for c, _ in gen["blocks"]]
+    welfare = dict(gen=DT * float(sum(block_cost[j] * q_rt[j].sum() for j in range(len(block_cost)))),
+                   red=psi * DT * float(moved.sum()), shed=voll * DT * float(shed.sum()),
+                   deg=DT * float(sum(bat["wear_charge"] * p_rt[e].sum() + bat["wear_discharge"] * g_rt[e].sum()
+                                      for e, bat in enumerate(batteries[:n_bat]))),
+                   term=float(sum(bat["w_account"] * s_rt[e][-1] for e, bat in enumerate(batteries[:n_bat]))))
+    welfare["SW"] = -(welfare["gen"] + welfare["red"] + welfare["shed"] + welfare["deg"] - welfare["term"])
 
-    return dict(da=da, p_rt=p_rt, g_rt=g_rt, s_rt=s_rt, shed_rt=shed, welfare=w, spill=spill,
-                undeliverable=sum(r[3] for r in rep))
+    return dict(da=da, p_rt=p_rt, g_rt=g_rt, s_rt=s_rt, shed_rt=shed, welfare=welfare, spill=spill,
+                undeliverable=sum(r[3] for r in repaired))
 
 
-def profit(S, p_da, g_da, p_rt, g_rt, s_T, lam, psi=PSI):
+def profit(bat, p_da, g_da, p_rt, g_rt, s_T, lam, psi=PSI):
     """Battery profit of the day: day-ahead price x what it did, minus psi x deviation, wear, plus w x energy kept."""
     net_rt, net_da = g_rt - p_rt, g_da - p_da
     pay = DT * float(np.sum(lam * net_rt))
     penalty = psi * (DT * float(np.sum(np.abs(net_rt - net_da))))
-    return pay - penalty - DT * float(S["wear_charge"] * p_rt.sum() + S["wear_discharge"] * g_rt.sum()) + float(S["w_account"] * s_T)
+    wear = DT * float(bat["wear_charge"] * p_rt.sum() + bat["wear_discharge"] * g_rt.sum())
+    return pay - penalty - wear + float(bat["w_account"] * s_T)

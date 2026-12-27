@@ -33,8 +33,8 @@ those of the current files. Non-ASCII characters in the code (Greek letters, das
 ASCII here.
 
 \textbf{Code review.} Step 1 (\code{m2/system.py}) gave readable names to the constants and variables of the system and
-to the keys of the battery and case dictionaries; see the glossary. Steps 2 to 4 did the same for \code{m2/soc_design.py}, \code{m2/owner.py} and \code{m2/lear.py}. The modules not yet reviewed still use short
-local names (for example in \code{hourly_market.py}); they are renamed module by module.
+to the keys of the battery and case dictionaries; see the glossary. Steps 2 to 5 did the same for \code{m2/soc_design.py}, \code{m2/owner.py}, \code{m2/lear.py} and \code{m2/hourly_market.py}. The scripts
+(\code{world_a.py}, \code{world_b.py}, \code{run_all.py}) still use some short local names; they are renamed last.
 \end{titlepage}
 """
 
@@ -301,10 +301,10 @@ add(id="hm_hour", title="\\_clear\\_hour(case, t, blocks, voll)", target=("f", "
     model=r"$\min\sum_j c_jq_j+\mathrm{VOLL}\,x+\sum_e c_{et}g_e-\sum_e u_{et}p_e$ s.t. balance $[\lambda^B_t]$")
 add(id="hm_day", title="clear\\_day(case, blocks, voll)", target=("f", "m2/hourly_market.py", "clear_day"),
     what="Day-ahead result: every hour on its own (no link between hours).", called=r"\code{evaluate}, timing")
-add(id="hm_rep", title="repair(S, p\\_da, g\\_da)", target=("f", "m2/hourly_market.py", "repair"),
+add(id="hm_rep", title="repair(bat, p\\_da, g\\_da)", target=("f", "m2/hourly_market.py", "repair"),
     what="Real time: the SOC-feasible schedule closest (L1) to what the battery sold, and the MWh it cannot deliver.",
     called=r"\code{evaluate}", model=r"$\min\sum_t|p_t-p^{DA}_t|+|g_t-g^{DA}_t|$ s.t. SOC rows")
-add(id="hm_red", title="\\_redispatch(case, t, q0, need, psi, voll)", target=("f", "m2/hourly_market.py", "_redispatch"),
+add(id="hm_red", title="\\_redispatch(case, t, q\\_da, need, psi, voll)", target=("f", "m2/hourly_market.py", "_redispatch"),
     what=r"Generators move from their day-ahead output at their cost $\pm\psi$ to cover what the batteries really do; shortfall shed at VOLL, surplus of battery injection spilled.",
     called=r"\code{evaluate}")
 add(id="hm_eval", title="evaluate(case, blocks, psi, voll)", target=("f", "m2/hourly_market.py", "evaluate"),
@@ -312,7 +312,7 @@ add(id="hm_eval", title="evaluate(case, blocks, psi, voll)", target=("f", "m2/ho
     out=r"\code{da}, \code{p_rt}, \code{g_rt}, \code{s_rt}, \code{shed_rt}, \code{welfare}, \code{spill}, \code{undeliverable}",
     called=r"\code{world_b.py}", model=r"$SW=-(\text{gen}+\psi\cdot\text{moved}+\mathrm{VOLL}\cdot\text{shed}+\text{wear})+\sum_e\bar w_e s_{eT}$",
     steps=[r"\code{clear_day}; \code{repair} each battery", r"each hour \code{_redispatch}", r"welfare components and $SW$"])
-add(id="hm_prof", title="profit(S, p\\_da, g\\_da, p\\_rt, g\\_rt, s\\_T, lam, psi)", target=("f", "m2/hourly_market.py", "profit"),
+add(id="hm_prof", title="profit(bat, p\\_da, g\\_da, p\\_rt, g\\_rt, s\\_T, lam, psi)", target=("f", "m2/hourly_market.py", "profit"),
     what=r"Battery profit: day-ahead price $\times$ what it did, minus $\psi\times$ deviation, wear, plus $\bar w\times$ energy kept.",
     called=r"\code{world_b.py}")
 

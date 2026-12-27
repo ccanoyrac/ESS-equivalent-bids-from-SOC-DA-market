@@ -39,8 +39,8 @@ in every module, script and in the notebook; options of the runs (\code{--run-na
 2 & \code{m2/soc_design.py}: names inside the LP builder (\code{column}, \code{add_var}, \code{eq_rows}, \dots), variable keys (\code{gen}, \code{charge}, \code{discharge}, \code{soc}), arguments of \code{clear_day} (\code{soc_start}, \code{w_end}); the LP without storage now reuses the shedding block instead of adding a second one (never used) & identical\\
 3 & \code{m2/owner.py}: arguments (\code{bat}, \code{prices}, \code{forecast_today}, \dots), locals (\code{alpha}, \code{beta}, \code{gamma}, \code{w_plus}, \code{w_minus}), keys of the polyhedron (\code{A_eq}, \dots, \code{upper_binds}, \code{lower_binds}), tolerance \code{ON_LIMIT}; notebook: two cells still used the old keys \code{s0}, \code{w} (fixed; their outputs need a rerun) & identical\\
 4 & \code{m2/lear.py}: attributes (\code{demand}, \code{renewables}, \code{weekday}), input builders (\code{_inputs_today}, \code{_inputs_tomorrow}), locals of \code{_fit_predict} (\code{median}, \code{P_scaled}, \code{X_train}, \code{x_target}, \code{scaler}), constant \code{MIN_TRAIN_DAYS} & identical\\
-5 & \code{m2/hourly_market.py} & next\\
-6 & \code{world_a.py} / \code{world_b.py} / \code{experiment.py} / \code{run_all.py} & --\\
+5 & \code{m2/hourly_market.py}: arguments (\code{bat}, \code{q_da}), locals (\code{cost}, \code{balance_row}, \code{charge_cols}, \code{discharge_cols}, \code{alpha}, \code{beta}, \code{gamma}, \code{repaired}, \code{welfare}), rows of \code{repair} as \code{A_eq}, \dots & identical\\
+6 & \code{world_a.py} / \code{world_b.py} / \code{experiment.py} / \code{run_all.py} & next\\
 \bottomrule\end{tabularx}
 
 \section{Folder structure and how the parts connect}
@@ -234,7 +234,7 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 \begin{tabularx}{\linewidth}{@{}p{4.2cm}p{2.6cm}X@{}}\toprule name & file, lines & meaning\\\midrule
 \code{evaluate(case, blocks)} & hourly\_market <<L:hm_eval>> & day-ahead clearing, repair of every battery, redispatch of every hour, welfare components\\
 \code{clear_day} / \code{_clear_hour} & <<L:hm_day>> / <<L:hm_hour>> & every hour on its own; price = dual of the balance row\\
-\code{repair(S, p_da, g_da)} & <<L:hm_rep>> & SOC-feasible schedule closest (L1) to what was sold; MWh not delivered\\
+\code{repair(bat, p_da, g_da)} & <<L:hm_rep>> & SOC-feasible schedule closest (L1) to what was sold; MWh not delivered\\
 \code{_redispatch(...)} & <<L:hm_red>> & generators move at cost $\pm\psi$; shortfall shed at VOLL; surplus spilled\\
 \code{profit(...)} & <<L:hm_prof>> & price $\times$ what the battery did $-\ \psi\times$ deviation $-$ wear $+\ \bar w\times$ energy kept\\
 \code{hourly_bids(bat, forecast, e, d)} & owner <<L:ow_hb>> & plan with \code{bat['w_account']} $=w'$, pre-limit multipliers, prices $u, c$, planned blocks\\
