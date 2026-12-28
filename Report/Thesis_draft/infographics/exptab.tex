@@ -1,0 +1,26 @@
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{sfmath}\usepackage{amsmath}\usepackage{booktabs}\usepackage{array,ragged2e}\usepackage[table]{xcolor}
+\definecolor{dtu}{HTML}{2F3EEA}\definecolor{ink}{HTML}{1A1A2E}\definecolor{grey}{HTML}{5A5A6E}\definecolor{band}{HTML}{EEF0FD}\definecolor{orng}{HTML}{E87722}\definecolor{hdr}{HTML}{2F3EEA}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}m{#1}}
+\renewcommand{\arraystretch}{1.35}
+\begin{document}\color{ink}\large\hyphenpenalty=10000\exhyphenpenalty=10000
+\begin{tabular}{>{\bfseries\color{dtu}}L{3.5cm} L{4.6cm} L{4.2cm} L{2.8cm} L{5.0cm} L{3.4cm} L{7.4cm}}
+\toprule
+\color{grey}EXPERIMENT & \bfseries\color{grey}PRICES THE BATTERIES USE & \bfseries\color{grey}END VALUE $w'$ & \bfseries\color{grey}DAYS & \bfseries\color{grey}RESULTS & \bfseries\color{grey}COMPARED WITH & \bfseries\color{grey}WHAT IT ISOLATES\\
+\midrule
+No storage & none (no batteries) & -- & whole period & $SW^{\text{no}}$ & reference for every $V$ & the baseline: what storage adds\\
+\rowcolor{hdr}\multicolumn{7}{l}{\color{white}\bfseries AE \;\; Artificial errors \quad {\mdseries single days, $w'$ fixed}}\\
+AE0 \;World A (ISO) & ISO clears with SOC: $\lambda^\star$ & \textbf{fixed} & day by day, \textbf{single} & $SW_A$, $V_A$, prices $\lambda^\star$ & no storage & value of storage with SOC in the clearing ($V_A$), single days\\
+\rowcolor{band} AE2 \;Perfect prices & $\hat\lambda=\lambda^\star$ & \textbf{fixed} & \textbf{single}, start with A's energy & $SW_B$, loss of B; what the bidding format costs & AE0, same day & \textbf{coordination}: even with perfect prices the batteries cannot agree how to share the hours\\
+AE3 \;Artificial errors & $\hat\lambda_e=\lambda^\star+\eta+\eta_e$, chosen MAE, RMSE/MAE & \textbf{fixed} & \textbf{single}, many draws & loss against error size and shape; shared vs own; distribution over days & AE2 (no error) & \textbf{forecast error} alone, by size and shape, shared or own\\
+\rowcolor{hdr}\multicolumn{7}{l}{\color{white}\bfseries LR \;\; LEAR \quad {\mdseries chained days, $w'$ from LEAR}}\\
+Global optimum & one LP, perfect foresight & none & whole period at once & $SW^\star$, $V^\star$ & benchmark for chained days & the best possible: no daily horizon, no end value\\
+\rowcolor{band} LR0 \;World A (ISO) & ISO clears with SOC: $\lambda^\star$ & $h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$, LEAR on $\lambda^\star_{<d}$ & day by day, \textbf{chained} & $SW_A$, $V_A$, prices $\lambda^\star$ & no storage & value of storage when $w'$ comes from a forecast, chained days\\
+LR2 \;Perfect prices & bids at $\hat\lambda=\lambda^\star$ & $h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$, LEAR on $\lambda^\star_{<d}$ (as LR0) & \textbf{chained} & $SW_B$, $V_B$, loss of B, gap to optimum & LR0, global optimum & \textbf{coordination} over chained days, with energy carried from day to day\\
+\rowcolor{band} LR4 \;LEAR & $\hat\lambda=\mathrm{LEAR}(\lambda^B_{<d})$; stationarity check & $h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$, LEAR on $\lambda^B_{<d}$ & \textbf{chained} & MAE, RMSE reached; loss over time; feedback & LR2; map of AE3; global optimum & \textbf{realistic errors} with feedback: batteries forecast prices they move\\
+\midrule
+\color{orng}5 \;Battery problem $k{+}1$ & as in AE and LR & as in AE and LR & as in AE and LR & same results, new $P_{\text{SOC}}$ & version $k$ & whether a \textbf{more realistic bid} closes the coordination or forecast loss\\
+\bottomrule
+\end{tabular}
+\end{document}

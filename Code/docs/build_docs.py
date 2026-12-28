@@ -2,6 +2,7 @@
 
   docs/out/Code_listings_M2_experiments.pdf   every function: what it does, steps, the code with its line numbers
   docs/out/Code_map_M2_experiments.pdf        structure: model and code side by side, functions and variables
+  (each with its full LaTeX source, .tex, next to it)
 
 The descriptions live in listings_meta.py (listings) and code_map_src.tex (map); the code, the line numbers and the
 page numbers are filled in here, so after a change of the code it is enough to run
@@ -197,6 +198,7 @@ def pdflatex(name, tex):
         if r.returncode:
             sys.exit(f"pdflatex failed on {name}.tex; see {BUILD}/{name}.log")
     shutil.copyfile(os.path.join(BUILD, name + ".pdf"), os.path.join(OUT, name + ".pdf"))
+    shutil.copyfile(os.path.join(BUILD, name + ".tex"), os.path.join(OUT, name + ".tex"))   # the full LaTeX, kept in git
     print("written", os.path.join(OUT, name + ".pdf"))
 
 

@@ -1,0 +1,323 @@
+%% =====================================================================
+\section{Market clearing problems}
+\label{sec:mcp}
+
+This section writes the market clearing problem of each design in full: the current design, where storage sends interval-by-interval bids, and the SOC design of~\cite{baldick}, where the ISO optimises each battery's state of charge. It then writes the battery owner's own price-taking problem, from which the bids of Section~\ref{sec:equiv} follow.
+
+\subsection{Notation}
+Intervals $t\in\mathcal T=\{1,\dots,T\}$ have length $\Delta T$ (h). Power is in MW, energy in MWh; $s_{e,t}$ is the SOC at the \emph{end} of interval $t$. The network has buses $n,m\in\mathcal N$ with reference bus $r$ and lines $(n,m)\in\Lambda$, written as bus pairs.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{\quad}ll@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{Sets and variables}} & \multicolumn{2}{l@{}}{\textbf{Storage data}}\\
+\midrule
+$i\in\mathcal G,\ k\in\mathcal K_i$ & units; offer blocks & $\alpha_e$ & charge coefficient (1 MW stores $\alpha_e\Delta T$ MWh)\\
+$m\in\mathcal D,\ j\in\mathcal J_m$ & elastic loads; bid blocks & $\beta_e>\alpha_e$ & inverse discharge coefficient\\
+$e\in\mathcal E$ & storage units (ESS) & $\gamma_e\le1$ & retention per interval\\
+$q_{i,k,t},\ Q_{i,t}$ & block output; unit output & $\bar s_e,\underline s_e;\ \bar p_e,\bar g_e$ & SOC limits; power limits\\
+$d_{m,j,t}$ & served elastic demand & $\epsilon_e,\zeta_e$ & wear cost of charging, discharging\\
+$f_{n,m,t},\ \theta_{n,t}$ & flow $n\to m$; bus angle & $s_{e,0};\ \bar{\bar s}_{e,T}=\gamma_e^Ts_{e,0}$ & initial SOC; final SOC if idle\\
+$p_{e,t},\ g_{e,t}$ & charge, discharge power & $b_e(\cdot),\ w_e$ & terminal bid on final SOC; its slope\\
+$s_{e,t}$ & SOC at the end of $t$ & $c^g,u^p;\ \hat g,\hat p$ & offer and bid prices; block sizes\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Rows in MW enter the Lagrangian multiplied by $\Delta T$ and rows in MWh without it, so every multiplier is in \EUR/MWh: $\lambda_{n,t}$ (nodal price), $\pi_{e,t}$ (SOC dynamics: \emph{value of stored energy}), $\bar\nu_{e,t},\underline\nu_{e,t}$ (SOC limits: \emph{scarcity rents}) and $\bar\rho,\underline\rho,\bar\sigma,\underline\sigma$ (power bounds).
+
+\subsection{Current design: interval bids, no SOC in the clearing}
+Each ESS appears as a generator with offers $c^g$ and a load with bids $u^p$ in every interval. Nothing links interval $t$ to $t+1$: the SOC is the owner's problem.
+\begin{align*}
+(\mathcal P^{\text{CD}}):\ \min\ & \sum_{t}\Delta T\Bigl[\sum_{i,k}c_{i,k}q_{i,k,t}-\sum_{m,j}u_{m,j}d_{m,j,t}+\sum_e\Bigl(\sum_k c^g_{e,k,t}g_{e,k,t}-\sum_j u^p_{e,j,t}p_{e,j,t}\Bigr)\Bigr]
+\end{align*}
+\vspace{-14pt}
+{\small\begin{align*}
+&\textstyle\sum_{m\in\mathcal D(n),j}d_{m,j,t}+D_{n,t}+\sum_{m:(n,m)\in\Lambda}f_{n,m,t}-\sum_{m:(m,n)\in\Lambda}f_{m,n,t}\\
+&\qquad\textstyle-\sum_{i\in\mathcal G(n),k}q_{i,k,t}-\sum_{e\in\mathcal E(n)}(g_{e,t}-p_{e,t})=0 && (\Delta T\lambda_{n,t}) && \text{(A1) balance}\\
+&f_{n,m,t}-B_{n,m}(\theta_{n,t}-\theta_{m,t})=0 && (\Delta T\kappa_{n,m,t}) && \text{(A2) DC flow}\\
+&-\bar f_{n,m}\le f_{n,m,t}\le\bar f_{n,m} && (\Delta T\underline\mu,\Delta T\bar\mu) && \text{(A3) line limits}\\
+&\theta_{r,t}=0 && (\Delta T\xi_t) && \text{(A4) reference}\\
+&0\le q_{i,k,t}\le\bar q_{i,k,t} && (\Delta T\underline\delta,\Delta T\bar\delta) && \text{(A5) offer blocks}\\
+&Q_{i,t}-Q_{i,t-1}\le\bar R_i,\quad Q_{i,t-1}-Q_{i,t}\le\underline R_i && (\Delta T\bar\tau,\Delta T\underline\tau) && \text{(A6) ramps}\\
+&0\le d_{m,j,t}\le\bar d_{m,j} && (\Delta T\underline\psi,\Delta T\bar\psi) && \text{(A7) demand blocks}\\
+&0\le g_{e,k,t}\le\hat g_{e,k,t},\quad\textstyle\sum_k\hat g_{e,k,t}\le\bar g_e && (\Delta T\underline\sigma,\Delta T\bar\sigma) && \text{(C1) ESS offers}\\
+&0\le p_{e,j,t}\le\hat p_{e,j,t},\quad\textstyle\sum_j\hat p_{e,j,t}\le\bar p_e && (\Delta T\underline\rho,\Delta T\bar\rho) && \text{(C2) ESS bids}
+\end{align*}}
+
+\textbf{KKT conditions of the ESS rows.} Stationarity gives
+\[
+\partial g_{e,k,t}:\ c^g_{e,k,t}-\lambda_{n(e),t}+\bar\sigma_{e,k,t}-\underline\sigma_{e,k,t}=0\quad(\text{S5}^{\text{CD}}),\]\[
+\partial p_{e,j,t}:\ -u^p_{e,j,t}+\lambda_{n(e),t}+\bar\rho_{e,j,t}-\underline\rho_{e,j,t}=0\quad(\text{S6}^{\text{CD}}),
+\]
+or, in box form, $0\le g_{e,k,t}\le\hat g_{e,k,t}\perp c^g_{e,k,t}-\lambda_{n(e),t}$ and $0\le p_{e,j,t}\le\hat p_{e,j,t}\perp\lambda_{n(e),t}-u^p_{e,j,t}$. An offer block clears fully if $c^g<\lambda$, not at all if $c^g>\lambda$ and partially only if $c^g=\lambda$; a bid block mirrors it. The rows (S1)--(S4) of the generators, loads, flows and angles are the same in both designs. In the current design an ESS is just a set of price--quantity steps: its intertemporal plan must be built into those prices.
+
+\subsection{SOC design: the ISO optimises the state of charge}
+Each ESS submits only its technical data $\theta_e$ and a terminal bid $b_e$ on its final SOC.
+\[
+(\mathcal P^{\text{SOC}}):\ \min\ \sum_t\Delta T\Bigl[\sum_{i,k}c_{i,k}q_{i,k,t}-\sum_{m,j}u_{m,j}d_{m,j,t}+\sum_e(\epsilon_ep_{e,t}+\zeta_eg_{e,t})\Bigr]-\sum_e b_e\bigl(s_{e,T}-\bar{\bar s}_{e,T}\bigr)
+\]
+subject to (A1)--(A7) as in the current design and
+{\small\begin{align*}
+&s_{e,t}-\gamma_es_{e,t-1}-\Delta T\alpha_ep_{e,t}+\Delta T\beta_eg_{e,t}=0 && (\pi_{e,t}) && \text{(A8) SOC dynamics}\\
+&\gamma_es_{e,t-1}+\Delta T\alpha_ep_{e,t}-\bar s_e\le0 && (\bar\nu_{e,t}) && \text{(A9) cannot overfill}\\
+&\underline s_e-\gamma_es_{e,t-1}+\Delta T\beta_eg_{e,t}\le0 && (\underline\nu_{e,t}) && \text{(A10) cannot overdrain}\\
+&0\le p_{e,t}\le\bar p_e && (\Delta T\underline\rho_{e,t},\Delta T\bar\rho_{e,t}) && \text{(A11) charge power}\\
+&0\le g_{e,t}\le\bar g_e && (\Delta T\underline\sigma_{e,t},\Delta T\bar\sigma_{e,t}) && \text{(A12) discharge power}
+\end{align*}}
+(A9)--(A10) are Baldick's tightened limits: they use the SOC at the start of $t$ and the power of interval $t$. The ISO sees the SOC dynamics, so it schedules each ESS optimally without any price forecast by the owner.
+
+\textbf{KKT conditions of the ESS.} Stationarity of the ESS variables:
+\begin{align*}
+\partial p_{e,t}:&\quad \epsilon_e+\lambda_{n(e),t}-\alpha_e(\pi_{e,t}-\bar\nu_{e,t})+\bar\rho_{e,t}-\underline\rho_{e,t}=0 && \text{(S5)}\\
+\partial g_{e,t}:&\quad \zeta_e-\lambda_{n(e),t}+\beta_e(\pi_{e,t}+\underline\nu_{e,t})+\bar\sigma_{e,t}-\underline\sigma_{e,t}=0 && \text{(S6)}\\
+\partial s_{e,t},\ t<T:&\quad \pi_{e,t}-\gamma_e(\pi_{e,t+1}-\bar\nu_{e,t+1}+\underline\nu_{e,t+1})=0 && \text{(S7)}\\
+\partial s_{e,T}:&\quad \pi_{e,T}\in\partial b_e(s_{e,T}-\bar{\bar s}_{e,T})\quad(=w_e\text{ for linear }b_e) && \text{(S8)}
+\end{align*}
+with complementary slackness $0\le\underline\rho\perp p$, $0\le\bar\rho\perp\bar p-p\ge0$ (and the same for $g$) (CS4), and $0\le\bar\nu_{e,t}\perp\bar s_e-\gamma_es_{e,t-1}-\Delta T\alpha_ep_{e,t}\ge0$, $0\le\underline\nu_{e,t}\perp\gamma_es_{e,t-1}-\Delta T\beta_eg_{e,t}-\underline s_e\ge0$ (CS5). In box form,
+\[
+0\le p_{e,t}\le\bar p_e\ \perp\ \lambda_{n(e),t}+\epsilon_e-\alpha_e(\pi_{e,t}-\bar\nu_{e,t}),\qquad
+0\le g_{e,t}\le\bar g_e\ \perp\ \zeta_e+\beta_e(\pi_{e,t}+\underline\nu_{e,t})-\lambda_{n(e),t}.
+\]
+
+\textbf{Value of stored energy.} Unrolling (S7) backwards from (S8),
+\[
+\pi_{e,t}=\underbrace{\gamma_e^{T-t}\pi_{e,T}}_{\text{terminal value}}+\underbrace{\sum_{\tau=t+1}^{T}\gamma_e^{\tau-t}\bigl(\underline\nu_{e,\tau}-\bar\nu_{e,\tau}\bigr)}_{\text{future SOC rents}}.
+\]
+$\pi_{e,t}$ is the value of one MWh stored at the end of $t$: the discounted terminal value plus the future SOC rents, positive when the ESS will be empty and negative when it will be full. Without binding limits, $\pi_{e,t}=\gamma_e^{T-t}w_e$. Every bid below is a function of $\pi$.
+
+\subsection{The battery's own price-taking problem}
+At a price path $\lambda$ at its bus, the owner of ESS $e$ solves its self-schedule:
+\[
+(\mathcal P^{\text{SS}}_e(\lambda)):\ \min_{p,g,s}\ \sum_t\Delta T\bigl[(\epsilon_e+\lambda_t)p_{e,t}+(\zeta_e-\lambda_t)g_{e,t}\bigr]-b_e\bigl(s_{e,T}-\bar{\bar s}_{e,T}\bigr)\quad\text{s.t. (A8)--(A12) for }e.
+\]
+With $b_e$ concave piecewise linear, $\bar p_e,\bar g_e>0$ and $\mathcal P^{\text{SS}}_e$ feasible and bounded, it is a linear programme with strong duality. Let $\mathcal D_e(\lambda)$ be its set of optimal multipliers $m=(\pi,\bar\nu,\underline\nu,\dots)$ and define the bid map
+\[
+E(m)=(u,c):\quad u_t=\alpha_e(\pi_t-\bar\nu_t)-\epsilon_e,\qquad c_t=\zeta_e+\beta_e(\pi_t+\underline\nu_t),
+\]
+and the set of equivalent bids $\Phi_e(\theta_e,\lambda)=\{E(m):m\in\mathcal D_e(\lambda)\}$. In the simulations (Section~\ref{sec:decide}) this is the problem each owner solves with forecast prices $\hat\lambda$ and end value $w'$.
+
+
+\subsection{The two designs as mixed complementarity problems}
+\label{sec:mcp-equil}
+The ISO problems above are optimisation problems. The same markets can be written as equilibrium problems: every participant maximises its own profit as a price taker, and the price $\lambda_{n,t}$ is the free variable that clears the balance. Stacking the KKT conditions of all participants with the balance gives a mixed complementarity problem (MCP). For a linear market with price-taking participants, the MCP and the KKT conditions of the ISO problem are the same system, so a solution of one is a solution of the other. Writing the MCP makes explicit which problem each participant solves and where the two designs differ: only in the ESS block.
+
+Rows in MW are divided by $\Delta T$, so all multipliers are in \EUR/MWh. Lower-bound multipliers are eliminated by writing $0\le x\perp(\cdot)\ge0$. $\varrho_{i,t}:=(\bar\tau_{i,t}-\underline\tau_{i,t})-(\bar\tau_{i,t+1}-\underline\tau_{i,t+1})$ is the ramp wedge.
+
+\begin{center}
+\setlength{\fboxsep}{8pt}
+\fcolorbox{dtu}{white}{%
+\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}\small
+\textbf{\color{dtu}Common blocks} (identical in both designs)\\[2pt]
+\emph{Generator} $i$: $\max\sum_t\Delta T\sum_k(\lambda_{n(i),t}-c_{i,k})q_{i,k,t}$ s.t.\ (A5)--(A6):
+\begin{alignat*}{2}
+&0\le q_{i,k,t}\ \perp\ c_{i,k}-\lambda_{n(i),t}+\bar\delta_{i,k,t}+\varrho_{i,t}\ge0, &\qquad& 0\le\bar\delta_{i,k,t}\ \perp\ \bar q_{i,k,t}-q_{i,k,t}\ge0\\
+&0\le\bar\tau_{i,t}\ \perp\ \bar R_i-(Q_{i,t}-Q_{i,t-1})\ge0, && 0\le\underline\tau_{i,t}\ \perp\ \underline R_i-(Q_{i,t-1}-Q_{i,t})\ge0
+\end{alignat*}
+\emph{Elastic load} $m$: $\max\sum_t\Delta T\sum_j(u_{m,j}-\lambda_{n(m),t})d_{m,j,t}$ s.t.\ (A7):
+\begin{alignat*}{2}
+&0\le d_{m,j,t}\ \perp\ \lambda_{n(m),t}-u_{m,j}+\bar\psi_{m,j,t}\ge0, &\qquad& 0\le\bar\psi_{m,j,t}\ \perp\ \bar d_{m,j}-d_{m,j,t}\ge0
+\end{alignat*}
+\emph{Network} (TSO): $\max\sum_t\Delta T\sum_{(n,m)}(\lambda_{m,t}-\lambda_{n,t})f_{n,m,t}$ s.t.\ (A2)--(A4):
+\begin{alignat*}{2}
+&\lambda_{n,t}-\lambda_{m,t}+\kappa_{n,m,t}+\bar\mu_{n,m,t}-\underline\mu_{n,m,t}=0\quad(f_{n,m,t}\text{ free})\\
+&\textstyle-\sum_{m:(n,m)\in\Lambda}B_{n,m}\kappa_{n,m,t}+\sum_{m:(m,n)\in\Lambda}B_{m,n}\kappa_{m,n,t}+\xi_t\mathbf 1_{\{n=r\}}=0\quad(\theta_{n,t}\text{ free})\\
+&f_{n,m,t}=B_{n,m}(\theta_{n,t}-\theta_{m,t}),\qquad\theta_{r,t}=0\\
+&0\le\bar\mu_{n,m,t}\ \perp\ \bar f_{n,m}-f_{n,m,t}\ge0,\qquad 0\le\underline\mu_{n,m,t}\ \perp\ \bar f_{n,m}+f_{n,m,t}\ge0
+\end{alignat*}
+\emph{Market clearing}, $\lambda_{n,t}$ free:
+\begin{align*}
+&\textstyle\sum_{i\in\mathcal G(n),k}q_{i,k,t}+\sum_{e\in\mathcal E(n)}(g_{e,t}-p_{e,t})-D_{n,t}-\sum_{m\in\mathcal D(n),j}d_{m,j,t}\\
+&\textstyle\qquad-\sum_{m:(n,m)\in\Lambda}f_{n,m,t}+\sum_{m:(m,n)\in\Lambda}f_{m,n,t}=0 \qquad\text{(A1)}
+\end{align*}
+\end{minipage}}
+\end{center}
+
+\begin{center}
+\setlength{\fboxsep}{8pt}
+\fcolorbox{dtu}{white}{%
+\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}\small
+\textbf{\color{dtu}ESS block, current design}: the ESS is a set of offer and bid blocks; its prices $c^g,u^p$ are data. It maximises $\sum_t\Delta T\bigl[\sum_k(\lambda_{n(e),t}-c^g_{e,k,t})g_{e,k,t}+\sum_j(u^p_{e,j,t}-\lambda_{n(e),t})p_{e,j,t}\bigr]$ s.t.\ (C1)--(C2):
+\begin{alignat*}{2}
+&0\le g_{e,k,t}\ \perp\ c^g_{e,k,t}-\lambda_{n(e),t}+\bar\sigma_{e,k,t}\ge0, &\qquad& 0\le\bar\sigma_{e,k,t}\ \perp\ \hat g_{e,k,t}-g_{e,k,t}\ge0\\
+&0\le p_{e,j,t}\ \perp\ \lambda_{n(e),t}-u^p_{e,j,t}+\bar\rho_{e,j,t}\ge0, && 0\le\bar\rho_{e,j,t}\ \perp\ \hat p_{e,j,t}-p_{e,j,t}\ge0
+\end{alignat*}
+with $g_{e,t}=\sum_kg_{e,k,t}$, $p_{e,t}=\sum_jp_{e,j,t}$. No SOC row: the owner builds $c^g,u^p$ outside the equilibrium, from its own problem $\mathcal P^{\text{SS}}_e(\hat\lambda)$ with forecast prices.
+\end{minipage}}
+\end{center}
+
+\begin{center}
+\setlength{\fboxsep}{8pt}
+\fcolorbox{dtu}{white}{%
+\begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}\small
+\textbf{\color{dtu}ESS block, SOC design}: the ESS is a price-taking agent that solves $\mathcal P^{\text{SS}}_e(\lambda)$ at the equilibrium price itself, i.e.\ its KKT conditions enter the MCP:
+\begin{alignat*}{2}
+&0\le p_{e,t}\ \perp\ \epsilon_e+\lambda_{n(e),t}-\alpha_e(\pi_{e,t}-\bar\nu_{e,t})+\bar\rho_{e,t}\ge0, &\qquad& 0\le\bar\rho_{e,t}\ \perp\ \bar p_e-p_{e,t}\ge0\\
+&0\le g_{e,t}\ \perp\ \zeta_e-\lambda_{n(e),t}+\beta_e(\pi_{e,t}+\underline\nu_{e,t})+\bar\sigma_{e,t}\ge0, && 0\le\bar\sigma_{e,t}\ \perp\ \bar g_e-g_{e,t}\ge0\\
+&\pi_{e,t}-\gamma_e(\pi_{e,t+1}-\bar\nu_{e,t+1}+\underline\nu_{e,t+1})=0,\ t<T, && \pi_{e,T}\in\partial b_e(s_{e,T}-\bar{\bar s}_{e,T})\\
+&s_{e,t}-\gamma_es_{e,t-1}-\Delta T\alpha_ep_{e,t}+\Delta T\beta_eg_{e,t}=0\quad(\pi_{e,t}\text{ free}) && \\
+&0\le\bar\nu_{e,t}\ \perp\ \bar s_e-\gamma_es_{e,t-1}-\Delta T\alpha_ep_{e,t}\ge0, && 0\le\underline\nu_{e,t}\ \perp\ \gamma_es_{e,t-1}-\Delta T\beta_eg_{e,t}-\underline s_e\ge0
+\end{alignat*}
+The owner sends only $\theta_e$ and $b_e$; the SOC is part of the equilibrium.
+\end{minipage}}
+\end{center}
+
+\textbf{Reading.} With the common blocks, the SOC-design ESS block gives the KKT system of $\mathcal P^{\text{SOC}}$; the current-design ESS block gives that of $\mathcal P^{\text{CD}}$. The two MCPs differ only in the ESS block: in the SOC design the battery's own optimisation is \emph{inside} the equilibrium, solved at the true price $\lambda$; in the current design it is \emph{outside}, solved by the owner at its forecast $\hat\lambda$ before the market, and only its result enters as fixed bids. If the bids are built from the true multipliers, the two blocks coincide (Section~\ref{sec:equiv}).
+
+%% =====================================================================
+\section{Equivalent bids}
+\label{sec:equiv}
+
+The two designs share every row except those of the ESS (Table~\ref{tab:kkt}). In the SOC design the bracketed term plays exactly the role of the bid price of the current design; matching them is the whole idea.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Condition & Current design & SOC design\\
+\midrule
+Rest of market & (S1)--(S4), (CS1)--(CS3) & identical\\
+Charge & $\lambda_{n(e),t}=u^p_{e,j,t}-\bar\rho_{e,j,t}+\underline\rho_{e,j,t}$ & $\lambda_{n(e),t}=\bigl[\alpha_e(\pi_{e,t}-\bar\nu_{e,t})-\epsilon_e\bigr]-\bar\rho_{e,t}+\underline\rho_{e,t}$\\
+Discharge & $\lambda_{n(e),t}=c^g_{e,k,t}+\bar\sigma_{e,k,t}-\underline\sigma_{e,k,t}$ & $\lambda_{n(e),t}=\bigl[\zeta_e+\beta_e(\pi_{e,t}+\underline\nu_{e,t})\bigr]+\bar\sigma_{e,t}-\underline\sigma_{e,t}$\\
+Power bounds & $\hat p_{e,j,t},\ \hat g_{e,k,t}$ (bid sizes) & $\bar p_e,\ \bar g_e$ (physical)\\
+SOC rows & absent & (A8)--(A10), (S7)--(S8), (CS5)\\
+\bottomrule
+\end{tabular}
+\caption{KKT conditions side by side: only the ESS rows differ.}
+\label{tab:kkt}
+\end{table}
+
+\subsection{Bids from the SOC design's multipliers}
+Take a primal--dual optimum of $\mathcal P^{\text{SOC}}$ and let each ESS submit one block per interval, with block sizes equal to its physical limits:
+\[
+\boxed{\ u^{p\star}_{e,t}=\alpha_e\bigl(\pi^\star_{e,t}-\bar\nu^\star_{e,t}\bigr)-\epsilon_e,\quad\hat p_{e,t}=\bar p_e;\qquad c^{g\star}_{e,t}=\zeta_e+\beta_e\bigl(\pi^\star_{e,t}+\underline\nu^\star_{e,t}\bigr),\quad\hat g_{e,t}=\bar g_e\ }\qquad\text{(E)}
+\]
+\textbf{Equivalence.} Under bids (E), the SOC-design dispatch and its multipliers satisfy every KKT row of $\mathcal P^{\text{CD}}$, so the SOC dispatch is optimal for the current design, with the same nodal prices $\lambda^\star$. \emph{Why:} with (E), (S5) becomes (S6$^{\text{CD}}$) and (S6) becomes (S5$^{\text{CD}}$); block sizes $\bar p_e,\bar g_e$ make (CS4) identical to its current-design counterpart; all other rows are common, and $\mathcal P^{\text{CD}}$ is a linear programme, so the KKT conditions are sufficient. The bids are the SOC design's dual prices: the value of the energy the ESS stores or gives up, net of wear.
+
+\textbf{The current design is a Lagrangian relaxation of the SOC rows.} Relaxing (A8)--(A10) with the optimal multipliers,
+\[
+\min_s\Bigl\{f^{\text{SOC}}+\sum_{e,t}\bigl(\pi^\star_{e,t}[\text{A8}]_{e,t}+\bar\nu^\star_{e,t}[\text{A9}]_{e,t}+\underline\nu^\star_{e,t}[\text{A10}]_{e,t}\bigr)\Bigr\}=f^{\text{CD}}+K,
+\]
+with $K=\sum_eK_e$, $\pi^\star_{e,0}:=\gamma_e(\pi^\star_{e,1}-\bar\nu^\star_{e,1}+\underline\nu^\star_{e,1})$ and
+\[
+K_e=-\pi^\star_{e,0}s_{e,0}-\bar s_e\sum_t\bar\nu^\star_{e,t}+\underline s_e\sum_t\underline\nu^\star_{e,t}+\min_s\bigl\{\pi^\star_{e,T}s-b_e(s-\bar{\bar s}_{e,T})\bigr\}.
+\] Hence $f^{\text{SOC}\star}=f^{\text{CD}\star}+K$, and an optimum of the current design is SOC-optimal if and only if some SOC path satisfies (A8)--(A10) with complementary slackness.
+
+\textbf{What any stepped bids must satisfy.} The SOC schedule must lie on the submitted curves at $\lambda^\star$:
+\[
+\sum_{j:\,u^p_{e,j,t}>\lambda^\star}\hat p_{e,j,t}\le p^\star_{e,t}\le\sum_{j:\,u^p_{e,j,t}\ge\lambda^\star}\hat p_{e,j,t},\]\[
+\sum_{k:\,c^g_{e,k,t}<\lambda^\star}\hat g_{e,k,t}\le g^\star_{e,t}\le\sum_{k:\,c^g_{e,k,t}\le\lambda^\star}\hat g_{e,k,t}.
+\]
+With (E), $c^{g\star}_{e,t}-u^{p\star}_{e,t}=\epsilon_e+\zeta_e+(\beta_e-\alpha_e)\pi^\star_{e,t}+\beta_e\underline\nu^\star_{e,t}+\alpha_e\bar\nu^\star_{e,t}>0$, so the ESS never charges and discharges at once. Prices are reproduced exactly; quantities can tie at the edges of the bids, so the current design may have other optima and needs a tie-break rule. This is the coordination problem that appears with many batteries.
+
+\subsection{What information the bids embed}
+Substituting the unrolled $\pi$,
+\begin{align*}
+c^{g\star}_{e,t}&=\zeta_e+\beta_e\Bigl[\gamma_e^{T-t}\pi^\star_{e,T}+\sum_{\tau=t+1}^T\gamma_e^{\tau-t}(\underline\nu^\star_{e,\tau}-\bar\nu^\star_{e,\tau})+\underline\nu^\star_{e,t}\Bigr],\\
+u^{p\star}_{e,t}&=\alpha_e\Bigl[\gamma_e^{T-t}\pi^\star_{e,T}+\sum_{\tau=t+1}^T\gamma_e^{\tau-t}(\underline\nu^\star_{e,\tau}-\bar\nu^\star_{e,\tau})-\bar\nu^\star_{e,t}\Bigr]-\epsilon_e.
+\end{align*}
+The bids contain two kinds of terms: private data ($\alpha,\beta,\gamma,\epsilon,\zeta,w$, exactly what the ESS submits in the SOC design) and its own SOC rents $\nu^\star$, which depend on the market only through $\lambda^\star$ at its bus. If no SOC limit binds from $t$ on and $b_e$ is linear, private data suffice, however volatile the prices: $c^{g\star}_{e,t}=\zeta_e+\beta_e\gamma_e^{T-t}w_e$, $u^{p\star}_{e,t}=\alpha_e\gamma_e^{T-t}w_e-\epsilon_e$. Otherwise the bids need the rents, i.e.\ a forecast of the ESS's own prices; information only matters at the limits.
+
+\subsection{Bids from the value of storage}
+From (S7), the jump of $\pi$ across interval $t$ is the net SOC rent,
+\[
+r^\star_{e,t}:=\underline\nu^\star_{e,t}-\bar\nu^\star_{e,t}=\frac{\pi^\star_{e,t-1}}{\gamma_e}-\pi^\star_{e,t},\qquad
+\underline\nu^\star_{e,t}=[r^\star_{e,t}]^+\ (\text{empty}),\quad\bar\nu^\star_{e,t}=[-r^\star_{e,t}]^+\ (\text{full}),
+\]
+where the split holds if at most one SOC limit is active per interval (sufficient: $\Delta T(\alpha_e\bar p_e+\beta_e\bar g_e)<\bar s_e-\underline s_e$). Substituting into (E),
+\[
+\boxed{\ c^{g\star}_{e,t}=\zeta_e+\beta_e\max\Bigl\{\pi^\star_{e,t},\ \frac{\pi^\star_{e,t-1}}{\gamma_e}\Bigr\},\qquad
+u^{p\star}_{e,t}=\alpha_e\min\Bigl\{\pi^\star_{e,t},\ \frac{\pi^\star_{e,t-1}}{\gamma_e}\Bigr\}-\epsilon_e\ }
+\]
+The bids only need the value of stored energy at the start and at the end of each interval. The offer uses the higher value, the bid the lower one: the band between them opens exactly when the SOC hits a limit.
+
+\subsection{Bids from prices}
+\textbf{Segments.} Binding intervals split the horizon into segments $\mathcal S_{e,1},\dots,\mathcal S_{e,N_e+1}$. Between limits the ESS can shift energy freely, so one MWh is worth the same in every interval of a segment up to retention: $\pi^\star_{e,t}=\gamma_e^{t'-t}\pi^\star_{e,t'}$ for $t<t'$ in the same segment.
+
+\textbf{The price reveals the value.} An interval $\tilde t$ is \emph{marginal} if the ESS trades there partially and freely: $0<g^\star_{e,\tilde t}<\bar g_e$ with $\underline\nu^\star_{e,\tilde t}=0$ (discharge), or $0<p^\star_{e,\tilde t}<\bar p_e$ with $\bar\nu^\star_{e,\tilde t}=0$ (charge). There (CS4) sets the power multipliers to zero and (S5)--(S6) give
+\[
+\pi^\star_{e,\tilde t}=v_{e,k}(\lambda^\star):=\begin{cases}(\lambda_{n(e),\tilde t}-\zeta_e)/\beta_e & \text{discharge-marginal},\\(\lambda_{n(e),\tilde t}+\epsilon_e)/\alpha_e & \text{charge-marginal}.\end{cases}
+\]
+Discharging one stored MWh earns $(\lambda-\zeta)/\beta$; storing one costs $(\lambda+\epsilon)/\alpha$; at a marginal interval the ESS is indifferent. Inside a segment with no limit binding, the ESS is a price taker with two thresholds, $u_t=\alpha_e\pi_t-\epsilon_e$ and $c_t=\zeta_e+\beta_e\pi_t$: it buys below $u$, sells above $c$ and stays idle in between, so
+\[
+\max_{t\in\mathcal C_k}\gamma_e^{t-\tau}\frac{\lambda_t+\epsilon_e}{\alpha_e}\ \le\ \pi^\star_{e,\tau}\ \le\ \min_{t\in\mathcal G_k}\gamma_e^{t-\tau}\frac{\lambda_t-\zeta_e}{\beta_e},
+\]
+over the charging and discharging intervals $\mathcal C_k,\mathcal G_k$ of the segment: the value is set by the most expensive interval in which the ESS still charges, wherever it lies in the segment.
+
+\textbf{Value of stored energy from prices.} If every segment $k\le N_e$ contains a marginal interval $\tilde t_{e,k}$,
+\[
+\pi^\star_{e,t}=\begin{cases}\gamma_e^{\tilde t_{e,k}-t}\,v_{e,k}(\lambda^\star), & t\in\mathcal S_{e,k},\ k\le N_e,\\ \gamma_e^{T-t}\,w_e, & t\in\mathcal S_{e,N_e+1}.\end{cases}
+\]
+One price per segment plus the terminal bid determine $\pi$ everywhere. With $\tau(t)$ the marginal interval of the segment containing $t$ ($\tau:=T$, $v:=w$ in the last segment), the equivalent bids are written with prices only:
+\begin{align*}
+c^{g\star}_{e,t}&=\zeta_e+\beta_e\max\bigl\{\gamma_e^{\tau(t)-t}v_{e,\tau(t)},\ \gamma_e^{\tau(t-1)-t}v_{e,\tau(t-1)}\bigr\},\\
+u^{p\star}_{e,t}&=\alpha_e\min\bigl\{\gamma_e^{\tau(t)-t}v_{e,\tau(t)},\ \gamma_e^{\tau(t-1)-t}v_{e,\tau(t-1)}\bigr\}-\epsilon_e.
+\end{align*}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & $t=1$ & $t=2$ & $t=3$ & $t=4$ & $t=5$ & $t=6$\\
+\midrule
+price $\lambda^\star$ & 43.1 & 50 & 0 & 0 & 50 & 50\\
+ESS action (MW) & $p=100$ & $g=90$ & $p=200$ & $p=22.2$ & $g=175$ & $g=25$\\
+SOC at end of $t$ (MWh) & 360 & 0 & 720 & 800 & 100 & 0\\
+limit binding & -- & empty & -- & full & -- & empty\\
+segment; marginal? & $\mathcal S_1$; charge & $\mathcal S_2$; no & $\mathcal S_2$; charge & $\mathcal S_3$; no & $\mathcal S_3$; discharge & $\mathcal S_4$ (last)\\
+$\pi_t$ (end of $t$) & 49 & 1.11 & 1.11 & 49 & 49 & 40\\
+offer $c_t$ & 50 & 50 & 2.11 & 50 & 50 & 50\\
+bid $u_t$ & 43.1 & 0 & 0 & 0 & 43.1 & 35\\
+\bottomrule
+\end{tabular}
+\caption{Baldick's base case~\cite{baldick} (one bus, $T=6$, $\Delta T=4$ h, $\alpha=0.9$, $\beta=\gamma=1$, $\epsilon=\zeta=1$, $\bar s=800$ MWh, $w=40$). Every $\lambda^\star$ sits on an edge of the bid band $[u,c]$: the ESS sets the price in every interval.}
+\end{table}
+
+\subsection{Non-uniqueness: where an SOC limit binds, prices give a range}
+Where an SOC limit binds, prices only bound $\pi$: the admissible values are the right and left derivatives of the optimal value with respect to extra stored energy. In the base case, $\pi_2\in[\epsilon/\alpha,(\lambda_5-\zeta)/\beta]=[1.11,49]$: an extra MWh at the end of hour 2 saves charging, a missing one costs a sale in hour 5. Every value in the range reproduces the same prices.
+
+
+
+With perfect prices every choice works. With forecast errors the choice matters, so a selection rule is needed. The \emph{pre-limit rule} keeps the value from before the limit whenever it is admissible,
+\[
+\pi^R_{e,t}=\operatorname{Proj}_{[\pi^-_{e,t},\,\pi^+_{e,t}]}\Bigl(\frac{\pi^R_{e,t-1}}{\gamma_e}\Bigr),
+\]
+and places the wide bid bands where a mistake would be infeasible (Figure~\ref{fig:prelimit}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{prelimit_rule.png}
+\caption{Bid bands $[u,c]$ with the solver's multipliers and with the pre-limit rule. The table gives the price change from $\lambda^\star$ that would trigger an unwanted action; with the rule, physically impossible actions need large price errors.}
+\label{fig:prelimit}
+\end{figure}
+
+\subsection{Bids from technical data and prices only}
+The owner does not need the ISO's multipliers. If $z^\star$ is optimal for $\mathcal P^{\text{SOC}}$, the schedule of ESS $e$ is optimal for its own problem $\mathcal P^{\text{SS}}_e(\lambda^\star)$, because the ESS variables appear only in (A1) at its bus and in (A8)--(A12). Hence:
+
+\textbf{Bids from the owner's own problem.} For each ESS, take \emph{any} optimal multiplier vector $m_e\in\mathcal D_e(\lambda^\star)$ of its self-schedule and submit $E(m_e)$ with block sizes equal to the power limits. Then (i) the SOC dispatch is optimal for $\mathcal P^{\text{CD}}$ and $\lambda^\star$ is an optimal vector of prices there; (ii) the bids depend only on $\theta_e$ and $\lambda^\star$ at the ESS's bus, not on the other participants, the network, the ramps or the ISO's solver; (iii) bids (E) are the special case $m_e=$ SOC-design multipliers. The proof uses only LP duality. It does not claim that the owner's schedule is unique (the bids are unaffected) or that the current design's prices are unique.
+
+\textbf{All equivalent bids.} Fix $\lambda$ and any optimal schedule $(\hat p,\hat g,\hat s)$ of $\mathcal P^{\text{SS}}_e(\lambda)$, with tight SOC rows $\mathcal U=\{t:\gamma_e\hat s_{t-1}+\Delta T\alpha_e\hat p_t=\bar s_e\}$ and $\mathcal L=\{t:\gamma_e\hat s_{t-1}-\Delta T\beta_e\hat g_t=\underline s_e\}$. Then $(u,c)\in\Phi_e(\theta_e,\lambda)$ if and only if $u=\alpha(\pi-\bar\nu)-\epsilon$, $c=\zeta+\beta(\pi+\underline\nu)$ for some $\pi,\bar\nu,\underline\nu$ with
+\begin{enumerate}[label=(\alph*)]
+\item $\pi_T\in\partial b_e(\hat s_T-\bar{\bar s}_{e,T})$ ($\pi_T=w_e$);
+\item $\pi_t=\gamma_e(\pi_{t+1}-\bar\nu_{t+1}+\underline\nu_{t+1})$, $t<T$;
+\item $\bar\nu_t=0$ for $t\notin\mathcal U$, $\underline\nu_t=0$ for $t\notin\mathcal L$, $\bar\nu,\underline\nu\ge0$;
+\item $u_t\ \{\le,=,\ge\}\ \lambda_t$ if $\hat p_t\ \{=0,\in(0,\bar p),=\bar p\}$, and $c_t\ \{\ge,=,\le\}\ \lambda_t$ if $\hat g_t\ \{=0,\in(0,\bar g),=\bar g\}$.
+\end{enumerate}
+$\Phi_e$ is a polyhedron computed from $\theta_e$ and $\lambda$ alone (one LP, then linear conditions), the same for every optimal schedule. In short, all equivalent bids are a map $\Phi(\text{technical data},\text{local prices})$. This map, applied to forecast prices $\hat\lambda$, is how the owners bid in the experiments.
+
+\textbf{Numerical check.} On Baldick's three single-bus cases (base, $w=55$, $\bar s=1200$ MWh) the two designs give the same prices (largest difference $\le3\cdot10^{-15}$ \EUR/MWh), Baldick's dispatch is optimal in the current design, $\pi$ rebuilt from prices equals the solver's multipliers, and the polyhedron above equals the dual optimal face.
+
+\subsection{From theory to the experiments}
+The same map gives three kinds of bids: exact bids $B^\star$ from the SOC multipliers (no welfare loss, a sanity check); private bids ($\nu=0$, $\pi=\gamma^{T-t}w$, no forecast; exact only if no limit binds); and forecast bids $\Phi(\theta,\hat\lambda)$, the realistic bidder studied in the rest of this draft. The welfare lost with forecast bids is the value of adopting the SOC design.
+
+%% =====================================================================
+\section{Market model used in the simulations}
+
+The simulations use one bus (no network) and the two designs above, day by day.
+\begin{itemize}
+\item \textbf{World A (SOC design).} Each day the ISO solves $\mathcal P^{\text{SOC}}$ for 24 hourly intervals with all generators and batteries, from the energy each battery holds, with linear terminal bids $b_e(s)=w'_{e,d}\,s$ at the end value $w'_{e,d}$ the battery sent. Demand is inelastic, renewables $R_t$ have zero cost and can be curtailed, and unserved load costs VOLL $=1000$ \EUR/MWh. The dual of the balance gives the optimal prices $\lambda^\star_t$.
+\item \textbf{World B (current design).} One bidding zone, hourly products and a uniform pay-as-clear price, as in the SDAC with 60-minute products; VOLL is also the price cap. Each battery submits one charge bid and one discharge offer per hour, built from its own problem (Section~\ref{sec:decide}). The market clears each hour on its own.
+\item \textbf{Real time in world B.} A cleared schedule may be impossible for the battery (e.g.\ a discharge clears but the charge before it does not). The battery then delivers what its SOC allows; the deviation is covered by thermal redispatch at a premium $\psi=10$ \EUR/MWh, or by shedding load at VOLL. Demand and renewables are known exactly.
+\item \textbf{Chained days.} Each day starts with the energy each battery really kept the day before in its own world, and each world's prices become the price history the owners learn from (Figure~\ref{fig:worlds}).
+\end{itemize}

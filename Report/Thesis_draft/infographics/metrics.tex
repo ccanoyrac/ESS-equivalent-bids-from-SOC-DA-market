@@ -1,0 +1,18 @@
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{sfmath}\usepackage{amsmath}\usepackage{booktabs}\usepackage{array,ragged2e}\usepackage[table]{xcolor}
+\definecolor{dtu}{HTML}{2F3EEA}\definecolor{ink}{HTML}{1A1A2E}\definecolor{grey}{HTML}{5A5A6E}\definecolor{band}{HTML}{EEF0FD}
+\renewcommand{\arraystretch}{2.1}
+\begin{document}\color{ink}\large
+\begin{tabular}{>{\bfseries\color{dtu}}m{3.6cm} >{\centering\arraybackslash}m{13.4cm} >{\RaggedRight\arraybackslash}m{6.2cm}}
+\toprule
+\color{grey}\normalsize METRIC & \normalsize\bfseries\color{grey}DEFINITION & \normalsize\bfseries\color{grey}WHAT IT TELLS US\\
+\midrule
+Social welfare & $SW^X_d=-\big(\text{thermal}+\text{redispatch}+\text{VOLL}\cdot\text{shed}+\text{wear}\big)^X_d+\sum_e \bar w_e\,(s^X_{e,24}-s^X_{e,0})$ & one accounting for both worlds\\
+\rowcolor{band} Value of storage & $V_A=\sum_d\big(SW^A_d-SW^{\text{no storage}}_d\big)$ & what the batteries add under the ISO\\
+Loss of B & $\dfrac{\sum_d (SW^A_d-SW^B_d)}{V_A}$ & share of that value lost by hourly bidding\\
+\rowcolor{band} Gap to optimum & $\dfrac{SW^{*}-SW^X}{V^{*}},\qquad V^{*}=SW^{*}-SW^{\text{no storage}}$ & distance of each world to perfect foresight with no end value\\
+Forecast error & $\text{MAE}=\tfrac{1}{H}\sum_h|\hat\lambda_h-\lambda_h|,\quad \text{RMSE}=\sqrt{\tfrac{1}{H}\sum_h(\hat\lambda_h-\lambda_h)^2}$ & size of the error; \mbox{RMSE/MAE $\gg 1$:} a few large errors\\
+\bottomrule
+\end{tabular}
+\end{document}

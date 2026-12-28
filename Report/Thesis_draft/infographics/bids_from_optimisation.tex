@@ -1,0 +1,56 @@
+\documentclass[border=8pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{sfmath}\usepackage{amsmath}\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+\definecolor{dtu}{HTML}{2F3EEA}\definecolor{ink}{HTML}{1A1A2E}\definecolor{grey}{HTML}{6B6B7E}
+\definecolor{cardA}{HTML}{EEF0FD}\definecolor{orng}{HTML}{E87722}\definecolor{grn}{HTML}{1F8A4C}\definecolor{red}{HTML}{C8413B}
+\begin{document}\color{ink}\hyphenpenalty=10000
+\begin{tikzpicture}[font=\sffamily,
+ st/.style={fill=cardA, rounded corners=7pt, text width=4.6cm, minimum height=3.4cm, align=center, inner sep=7pt},
+ arr/.style={-{Stealth[length=3.2mm,width=2.8mm]}, line width=1.6pt, dtu},
+ num/.style={circle, fill=dtu, text=white, font=\sffamily\bfseries, minimum size=0.75cm, inner sep=0pt}]
+\node[st] (s1) at (0,0) {\textbf{\color{dtu}Forecast}\\[4pt]{\small prices of today and tomorrow}\\[6pt] $\hat\lambda_d,\ \hat\lambda_{d+1}$};
+\node[st, right=1.3cm of s1] (s2) {\textbf{\color{dtu}48-hour plan}\\[4pt]{\small price taker, no end value}\\[6pt] $\mathcal P^{\text{SS}}_e(\hat\lambda_d,\hat\lambda_{d+1})$\\[6pt]{\small$\Rightarrow$ end value of today}\\ $w'=h(\hat\lambda_d,\hat\lambda_{d+1})$};
+\node[st, right=1.3cm of s2] (s3) {\textbf{\color{dtu}Plan of today}\\[4pt]{\small 24 h with end value $w'$}\\[6pt] $\max\sum_t\hat\lambda_t(g_t-p_t)$\\$-\epsilon p_t-\zeta g_t+w's_{24}$};
+\node[st, right=1.3cm of s3] (s4) {\textbf{\color{dtu}Multipliers}\\[4pt]{\small of its own plan}\\[6pt] $\pi_t$: value of stored energy\\ $\bar\nu_t,\underline\nu_t$: full, empty rents\\[6pt]{\small not unique at a limit:\\pre-limit rule}};
+\node[st, right=1.3cm of s4] (s5) {\textbf{\color{dtu}Bid map}\\[6pt] $u_t=\alpha(\pi_t-\bar\nu_t)-\epsilon$\\[3pt] $c_t=\zeta+\beta(\pi_t+\underline\nu_t)$\\[6pt]{\small buy below $u_t$, sell above $c_t$}};
+\foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5} \draw[arr] (\a) -- (\b);
+\foreach \n/\k in {s1/1,s2/2,s3/3,s4/4,s5/5} \node[num] at (\n.north west) {\k};
+% what is sent
+\node[fill=white, draw=dtu, line width=1pt, rounded corners=7pt, text width=4.6cm, align=left, inner sep=8pt, below=1.0cm of s5] (eq) {\textbf{\color{dtu}Equivalent bid}\\ every hour: buy up to $\bar p$ at $u_t$, sell up to $\bar g$ at $c_t$; the market picks the hours};
+\node[fill=white, draw=orng, line width=1pt, rounded corners=7pt, text width=4.6cm, align=left, inner sep=8pt, below=0.35cm of eq] (cd) {\textbf{\color{orng}Bid in the simulations}\\ only the planned quantity, at $u_t+0.01$ and $c_t-0.01$; the battery picks the hours};
+\draw[arr] (s5.south) -- (eq.north);
+% example chart
+\begin{scope}[shift={(-2.4,-10.4)}]
+\def\xs{2.05}\def\ys{0.075}
+\node[anchor=south west, font=\sffamily\bfseries, text=dtu] at (0,6.6) {Example: 2-hour battery, 10 MW, 20 MWh, empty at start, $w'=0$};
+\draw[grey, line width=0.6pt] (0,0) -- (6.4*\xs,0);
+\draw[grey, line width=0.6pt] (0,-0.1) -- (0,5.2);
+\foreach \y in {0,20,40,60} {\draw[grey!40] (0,\y*\ys) -- (6.4*\xs,\y*\ys); \node[left, font=\sffamily\small, text=grey] at (0,\y*\ys) {\y};}
+\node[rotate=90, font=\sffamily\small, text=grey] at (-0.95,2.4) {EUR/MWh};
+% pi step (value of stored energy)
+\draw[dtu, line width=2pt, dashed] (0.2,43.33*\ys) -- (3*\xs+0.2,43.33*\ys) -- (3*\xs+0.2,44*\ys) -- (5*\xs+0.2,44*\ys);
+\draw[dtu, line width=2pt, dashed] (5*\xs+0.2,0) -- (6*\xs+0.2,0);
+\node[font=\sffamily\small, text=dtu, above] at (1.5*\xs+0.2,43.33*\ys) {$\pi=43.3$};
+\node[font=\sffamily\small, text=dtu, above] at (4*\xs+0.2,44*\ys) {$\pi=44$};
+\node[font=\sffamily\small, text=dtu, above, align=center] at (5.5*\xs+0.2,0) {$\pi_6=w'=0$};
+% forecast prices
+\foreach \h/\p in {1/20,2/30,3/38,4/45,5/60,6/50} {
+  \node[circle, fill=ink, inner sep=2.6pt] at (\h*\xs-0.5*\xs+0.2,\p*\ys) {};
+  \node[font=\sffamily\small, text=grey] at (\h*\xs-0.5*\xs+0.2,-0.4) {hour \h};}
+% bids actually sent
+\foreach \h in {1,2,3} \draw[grn, line width=3.2pt] (\h*\xs-0.9*\xs+0.2,38*\ys) -- (\h*\xs-0.1*\xs+0.2,38*\ys);
+\foreach \h in {5,6} \draw[red, line width=3.2pt] (\h*\xs-0.9*\xs+0.2,45*\ys) -- (\h*\xs-0.1*\xs+0.2,45*\ys);
+% row of sent bids
+\node[anchor=east, font=\sffamily\small\bfseries, text=ink] at (0,-1.15) {bid sent};
+\foreach \h/\t/\c in {1/{buy 10 MW\\at 38.01}/grn,2/{buy 10 MW\\at 38.01}/grn,3/{buy 2.2 MW\\at 38.01}/grn,4/{none}/grey,5/{sell 10 MW\\at 44.99}/red,6/{sell 10 MW\\at 44.99}/red}
+  \node[font=\sffamily\small\bfseries, text=\c, align=center] at (\h*\xs-0.5*\xs+0.2,-1.25) {\t};
+% legend + text
+\node[anchor=west, font=\sffamily\small] at (6.6*\xs,4.9) {\tikz{\fill[ink] (0,0) circle (2.6pt);} forecast price $\hat\lambda_t$};
+\node[anchor=west, font=\sffamily\small] at (6.6*\xs,4.25) {\tikz{\draw[dtu, line width=2pt, dashed] (0,0)--(0.5,0);} value of stored energy $\pi_t$};
+\node[anchor=west, font=\sffamily\small] at (6.6*\xs,3.6) {\tikz{\draw[grn, line width=3.2pt] (0,0)--(0.5,0);} buy bid sent: $u=0.9\pi-1=38$};
+\node[anchor=west, font=\sffamily\small] at (6.6*\xs,2.95) {\tikz{\draw[red, line width=3.2pt] (0,0)--(0.5,0);} sell offer sent: $c=1+\pi=45$};
+\node[anchor=north west, font=\sffamily\small, text width=6.6cm, align=left] at (6.6*\xs,2.4) {One value of energy $\pi$, two thresholds. Only the planned side is sent, with the planned quantity. The bid prices are $38$ and $45$, not the forecast prices; they meet $\hat\lambda_t$ only where the battery is marginal (hour 3). In hour 6 the battery is empty: $\pi_6=0$, but the empty rent $\underline\nu_6=44$ keeps the offer at $c_6=1+0+44=45$.};
+\end{scope}
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,2251 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,longtable,array,enumitem,xcolor,fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{pdflscape}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\definecolor{dtublue}{HTML}{2F3EEA}\definecolor{navy}{HTML}{030F4F}\definecolor{codebg}{HTML}{F6F7FB}
+\DeclareRobustCommand{\code}[1]{\texttt{\detokenize{#1}}}\pdfstringdefDisableCommands{\def\code#1{#1}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\lstset{language=Python,basicstyle=\ttfamily\footnotesize,numbers=left,numberstyle=\tiny\color{gray},numbersep=6pt,
+  breaklines=true,breakatwhitespace=false,postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+  keywordstyle=\color{navy}\bfseries,commentstyle=\color{green!40!black},stringstyle=\color{red!50!black},
+  backgroundcolor=\color{codebg},frame=single,rulecolor=\color{gray!40},columns=fullflexible,keepspaces=true,
+  showstringspaces=false,captionpos=t,xleftmargin=18pt,framexleftmargin=18pt,upquote=true}
+\newtcolorbox{infobox}{colback=dtublue!4,colframe=dtublue!60,boxrule=0.5pt,arc=2pt,left=4pt,right=4pt,top=3pt,bottom=3pt}
+\newtcolorbox{stepbox}[2]{colback=white,colframe=navy!70,boxrule=0.5pt,arc=2pt,left=4pt,right=4pt,top=2pt,bottom=2pt,
+  title={Steps of #2},fonttitle=\small\bfseries,coltitle=white,colbacktitle=navy!80}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+
+\fancyfoot[R]{\small Code listings, v4, code review step 1 (system.py, run options, run\_all.py), 15 Dec 2026 \quad\textbf{\thepage}}
+\begin{document}
+
+\begin{titlepage}
+{\LARGE\bfseries Code listings\par}\vspace{4pt}
+{\large The functions of the M2 experiments, with their code\par}\vspace{2pt}
+{\large Companion to the code map (read both side by side)\par}\vspace{20pt}
+\begin{tabular}{@{}ll@{}}
+Prepared for & Carlos Canoyra, MSc thesis (DTU)\\
+Date & 15 December 2026\\
+Code state & branch \code{code-review-system}: clean code, \emph{persistence} owners, step 1 of the review\\
+\end{tabular}\vspace{20pt}
+
+\textbf{How to use this document.} Every function is shown in the same way: a box saying what it does, what goes in
+and out, who calls it and which part of the model it carries out; then its steps, in the notation of the model; then the
+code itself, with the line numbers of the file; and, for the larger functions, a table of the variables with the symbol
+of the model each one stands for.
+
+Part I covers the scripts that run the experiments, in the order a run goes through them: launcher, options, world A,
+world B. Part II covers the library \code{Code/m2}: the system, the SOC programme, the battery owner, LEAR and the
+hourly market. Part III covers the tools: the rebuilt offer prices of the figures, the computation times and the
+reproduction test. Section 1 lists all functions with their page, and Section 2 maps the symbols of the model to the
+names in the code.
+
+This document is generated from the code by \code{Code/docs/build_docs.py}: the listings and the line numbers are always
+those of the current files. Non-ASCII characters in the code (Greek letters, dashes, the euro sign) are written out in
+ASCII here.
+
+\textbf{Code review.} Step 1 (\code{m2/system.py}) gave readable names to the constants and variables of the system and
+to the keys of the battery and case dictionaries; see the glossary. Steps 2 to 5 did the same for \code{m2/soc_design.py}, \code{m2/owner.py}, \code{m2/lear.py} and \code{m2/hourly_market.py}. The scripts
+(\code{world_a.py}, \code{world_b.py}, \code{run_all.py}) still use some short local names; they are renamed last.
+\end{titlepage}
+
+\tableofcontents\newpage
+\section{Index of functions}
+Click a name to jump to its listing.\par
+\begin{longtable}{@{}p{6.2cm}p{4.2cm}p{1.6cm}p{1.1cm}@{}}\toprule Function & File & Lines & Page\\\midrule\endhead
+\hyperref[fn:ra_set]{settings (run\_all)} & \code{run_all.py} & 19--24 & \pageref{fn:ra_set}\\
+\hyperref[fn:ra_jobs]{jobs(scope)} & \code{run_all.py} & 27--37 & \pageref{fn:ra_jobs}\\
+\hyperref[fn:ra_fin]{WORLD\_A\_READY, world\_b\_finished(file\_b, options)} & \code{run_all.py} & 40--51 & \pageref{fn:ra_fin}\\
+\hyperref[fn:ra_run]{run(job)} & \code{run_all.py} & 54--89 & \pageref{fn:ra_run}\\
+\hyperref[fn:ra_sum]{summary()} & \code{run_all.py} & 92--116 & \pageref{fn:ra_sum}\\
+\hyperref[fn:ra_main]{\_\_main\_\_ (run\_all)} & \code{run_all.py} & 119--142 & \pageref{fn:ra_main}\\
+\hyperref[fn:ex_args]{arguments(doc)} & \code{m2/experiment.py} & 11--24 & \pageref{fn:ex_args}\\
+\hyperref[fn:ex_exp]{Experiment (class)} & \code{m2/experiment.py} & 27--49 & \pageref{fn:ex_exp}\\
+\hyperref[fn:ex_noisy]{noisy(base, seed, jitter)} & \code{m2/experiment.py} & 52--56 & \pageref{fn:ex_noisy}\\
+\hyperref[fn:wa_setup]{setup (world A)} & \code{world_a.py} & 20--32 & \pageref{fn:wa_setup}\\
+\hyperref[fn:wa_loop]{day loop (world A)} & \code{world_a.py} & 34--68 & \pageref{fn:wa_loop}\\
+\hyperref[fn:wa_save]{save (world A)} & \code{world_a.py} & 70--72 & \pageref{fn:wa_save}\\
+\hyperref[fn:wb_setup]{setup (world B)} & \code{world_b.py} & 22--35 & \pageref{fn:wb_setup}\\
+\hyperref[fn:wb_loop1]{day loop, forecasts and bids (world B)} & \code{world_b.py} & 37--77 & \pageref{fn:wb_loop1}\\
+\hyperref[fn:wb_loop2]{day loop, market and welfare (world B)} & \code{world_b.py} & 79--116 & \pageref{fn:wb_loop2}\\
+\hyperref[fn:m2_const]{constants (m2)} & \code{m2/__init__.py} & 9--13 & \pageref{fn:m2_const}\\
+\hyperref[fn:sy_set]{settings (system)} & \code{m2/system.py} & 19--25 & \pageref{fn:sy_set}\\
+\hyperref[fn:sy_load]{load\_daily\_profiles()} & \code{m2/system.py} & 28--45 & \pageref{fn:sy_load}\\
+\hyperref[fn:sy_fleet]{build\_fleet(thermal\_mw, n\_batteries, seed, total\_mwh, duration\_h, wear\_range)} & \code{m2/system.py} & 48--81 & \pageref{fn:sy_fleet}\\
+\hyperref[fn:sy_case]{day\_case(demand\_d, renewables\_d, block\_mw, block\_cost, ess, name)} & \code{m2/system.py} & 84--94 & \pageref{fn:sy_case}\\
+\hyperref[fn:sy_all]{all\_cases(n\_batteries, total\_mwh, seed)} & \code{m2/system.py} & 97--106 & \pageref{fn:sy_all}\\
+\hyperref[fn:sd_lp]{\_LP (class)} & \code{m2/soc_design.py} & 31--68 & \pageref{fn:sd_lp}\\
+\hyperref[fn:sd_solve]{solve(case)} & \code{m2/soc_design.py} & 71--140 & \pageref{fn:sd_solve}\\
+\hyperref[fn:sd_prices]{prices(res, case)} & \code{m2/soc_design.py} & 143--145 & \pageref{fn:sd_prices}\\
+\hyperref[fn:sd_shed]{with\_shedding(case, voll)} & \code{m2/soc_design.py} & 148--153 & \pageref{fn:sd_shed}\\
+\hyperref[fn:sd_nostor]{prices\_without\_storage(case)} & \code{m2/soc_design.py} & 156--162 & \pageref{fn:sd_nostor}\\
+\hyperref[fn:sd_clear]{clear\_day(case, soc\_start, w\_end)} & \code{m2/soc_design.py} & 165--191 & \pageref{fn:sd_clear}\\
+\hyperref[fn:ow_self]{self\_schedule(bat, prices, T, dt)} & \code{m2/owner.py} & 25--72 & \pageref{fn:ow_self}\\
+\hyperref[fn:ow_end]{end\_value(bat, forecast\_today, forecast\_tomorrow)} & \code{m2/owner.py} & 75--97 & \pageref{fn:ow_end}\\
+\hyperref[fn:ow_poly]{\_polyhedron(bat, prices, p, g, s, T, dt)} & \code{m2/owner.py} & 100--165 & \pageref{fn:ow_poly}\\
+\hyperref[fn:ow_range]{\_pi\_range(poly, T, tol)} & \code{m2/owner.py} & 168--198 & \pageref{fn:ow_range}\\
+\hyperref[fn:ow_pre]{\_prelimit(poly, gamma, T)} & \code{m2/owner.py} & 201--221 & \pageref{fn:ow_pre}\\
+\hyperref[fn:ow_bid]{\_bid(bat, forecast)} & \code{m2/owner.py} & 224--231 & \pageref{fn:ow_bid}\\
+\hyperref[fn:ow_hb]{hourly\_bids(bat, forecast, e, d)} & \code{m2/owner.py} & 234--251 & \pageref{fn:ow_hb}\\
+\hyperref[fn:le_fit]{\_fit\_hour(X\_train, y\_train, x\_target)} & \code{m2/lear.py} & 26--29 & \pageref{fn:le_fit}\\
+\hyperref[fn:le_in]{Lear: inputs} & \code{m2/lear.py} & 32--48 & \pageref{fn:le_in}\\
+\hyperref[fn:le_fp]{Lear.\_fit\_predict(P, d, W, train\_days, inputs\_of, targets)} & \code{m2/lear.py} & 50--69 & \pageref{fn:le_fp}\\
+\hyperref[fn:le_fc]{Lear.forecast(P, d, W)} & \code{m2/lear.py} & 71--76 & \pageref{fn:le_fc}\\
+\hyperref[fn:le_fn]{Lear.forecast\_next(P, d, W)} & \code{m2/lear.py} & 78--83 & \pageref{fn:le_fn}\\
+\hyperref[fn:hm_hour]{\_clear\_hour(case, t, blocks, voll)} & \code{m2/hourly_market.py} & 19--59 & \pageref{fn:hm_hour}\\
+\hyperref[fn:hm_day]{clear\_day(case, blocks, voll)} & \code{m2/hourly_market.py} & 62--78 & \pageref{fn:hm_day}\\
+\hyperref[fn:hm_rep]{repair(bat, p\_da, g\_da)} & \code{m2/hourly_market.py} & 81--139 & \pageref{fn:hm_rep}\\
+\hyperref[fn:hm_red]{\_redispatch(case, t, q\_da, need, psi, voll)} & \code{m2/hourly_market.py} & 142--162 & \pageref{fn:hm_red}\\
+\hyperref[fn:hm_eval]{evaluate(case, blocks, psi, voll)} & \code{m2/hourly_market.py} & 165--193 & \pageref{fn:hm_eval}\\
+\hyperref[fn:hm_prof]{profit(bat, p\_da, g\_da, p\_rt, g\_rt, s\_T, lam, psi)} & \code{m2/hourly_market.py} & 196--202 & \pageref{fn:hm_prof}\\
+\hyperref[fn:fg_common]{common.py} & \code{figures/common.py} & 2--41 & \pageref{fn:fg_common}\\
+\hyperref[fn:fg_rebuild]{rebuild(mode, run, d0, day, E, N)} & \code{figures/offers.py} & 21--45 & \pageref{fn:fg_rebuild}\\
+\hyperref[fn:fg_offers]{offers(run)} & \code{figures/offers.py} & 51--64 & \pageref{fn:fg_offers}\\
+\hyperref[fn:fg_med]{\_median\_where, \_style (offers)} & \code{figures/offers.py} & 67--74 & \pageref{fn:fg_med}\\
+\hyperref[fn:fg_own]{owners(b, o, ymax, legend)} & \code{figures/offers.py} & 77--91 & \pageref{fn:fg_own}\\
+\hyperref[fn:fg_iso]{iso(b, lam\_star, ymax, legend)} & \code{figures/offers.py} & 94--99 & \pageref{fn:fg_iso}\\
+\hyperref[fn:fg_sys]{system(b, day, legend, K)} & \code{figures/offers.py} & 105--133 & \pageref{fn:fg_sys}\\
+\hyperref[fn:tm_clear]{time\_clearing (script)} & \code{timing/time_clearing.py} & 17--93 & \pageref{fn:tm_clear}\\
+\hyperref[fn:tm_lear]{time\_lear (script)} & \code{timing/time_lear.py} & 10--27 & \pageref{fn:tm_lear}\\
+\hyperref[fn:ts_run]{run(tmp, suf, mode, args, days, stored)} & \code{tests/test_reproduce.py} & 26--33 & \pageref{fn:ts_run}\\
+\hyperref[fn:ts_diff]{diff(x, y)} & \code{tests/test_reproduce.py} & 36--40 & \pageref{fn:ts_diff}\\
+\hyperref[fn:ts_cmp]{compare(tmp, suf, mode, days, stored, d0)} & \code{tests/test_reproduce.py} & 43--55 & \pageref{fn:ts_cmp}\\
+\hyperref[fn:ts_main]{\_\_main\_\_ (test)} & \code{tests/test_reproduce.py} & 58--76 & \pageref{fn:ts_main}\\
+\bottomrule\end{longtable}
+\section{Glossary: model symbols and code names}
+Battery $e$ is a dict \code{S} (the list of all batteries is \code{ess} or \code{ESS}); its keys are given
+in the code column. Case = one day of the system (dict). World A results: one dict per day; world B results: \code{H},
+one list entry per day.
+\begin{longtable}{@{}p{2.4cm}p{5.0cm}p{8.6cm}@{}}\toprule Symbol & Code name & Meaning\\\midrule\endhead
+$T,\ \Delta t$ & \code{T}, \code{DT}; case \code{T}, \code{dt} & 24 hours per day; 1 hour per period\\
+$D_t$ & case \code{D[0, t]} & demand of hour $t$ (MW), scaled DK1 gross consumption\\
+$R_t$ & \code{generators[0]['blocks'][0][1]} & renewables available in hour $t$ (MW), free\\
+$c_j,\ \bar q_j$ & \code{block_cost}, \code{block_mw} & marginal cost and capacity of thermal block $j$ (100 blocks)\\
+$K$ & \code{THERMAL_CAPACITY_MW}, \code{thermal_mw} & thermal capacity, 210 MW\\
+$k$ & \code{scale} & factor that scales DK1 to a mean demand of 200 MW\\
+$a_e$ & \code{eta_charge} & MWh stored per MWh charged (0.86--0.94)\\
+$b_e$ & \code{inv_eta_discharge} & MWh taken from storage per MWh discharged, $1/\eta^{\mathrm{dis}}$ (1.00--1.06)\\
+$\gamma_e$ & \code{retention} & share of the stored energy kept from one hour to the next (1)\\
+$\varepsilon_e,\ \zeta_e$ & \code{wear_charge}, \code{wear_discharge} & wear cost per MWh charged / discharged (equal, 0.5--5 EUR/MWh)\\
+$\underline s_e,\ \bar s_e$ & \code{soc_min}, \code{soc_max} & energy limits (MWh)\\
+$s_{e,0}$ & \code{soc_start} & energy at the start of the day (MWh)\\
+$\bar p_e,\ \bar g_e$ & \code{p_charge_max}, \code{p_discharge_max} & power limits (MW), energy / 2 h\\
+$\bar w_e$ & \code{w_account} (as built), \code{wfix}, \code{W_} & accounting value of stored energy (35--45 EUR/MWh)\\
+$w'_e$ & \code{w48}, \code{wv}; \code{w_account} after it is overwritten & end value the battery sends (world A) or uses for its bids (world B)\\
+$p_{et},\ g_{et},\ s_{et}$ & \code{p}, \code{g}, \code{s} & charge, discharge (MW) and stored energy (MWh) of battery $e$ in hour $t$\\
+$q_{jt},\ x_t$ & \code{q}; last block of \code{q} (\code{shed}) & thermal block output; load shed at VOLL\\
+$\lambda^\star_t$ & world A \code{lam} & optimal price of the SOC design (dual of the balance)\\
+$\lambda^B_t$ & world B \code{lam}, \code{P} & cleared price of the hourly market; price history of world B\\
+$\lambda^{\text{no}}_t$ & \code{lam0} & prices without storage\\
+$\hat\lambda_t,\ f^1,\ f^2$ & \code{fc}, \code{fcn}, \code{F}, \code{F1}, \code{F2} & forecasts: common (by type) and own, of today and tomorrow\\
+$\pi_t,\ \nu^\uparrow_t,\ \nu^\downarrow_t$ & \code{pi}, \code{nu_up}, \code{nu_lo} & value of stored energy; multipliers of the upper / lower SOC limit\\
+$u_t,\ c_t$ & \code{u}, \code{c} & bid price to charge; offer price to discharge\\
+$p^0_t,\ g^0_t$ & \code{p0}, \code{g0} & planned (and offered) charge and discharge\\
+$\psi$, VOLL & \code{PSI}, \code{VOLL} & real-time premium (10 EUR/MWh); value of lost load = price cap (1000 EUR/MWh)\\
+$\delta$ & \code{DELTA}; \code{dl} in \code{end_value} & price spread of the planned block (0.01 EUR/MWh); 1\,\% of $\bar s$\\
+$SW,\ V,\ \Delta SW$ & \code{SW}, \code{V}, \code{dSW} & welfare of the day, value of storage, loss of world B\\
+$W$ & \code{W}, \code{window}, \code{TYPES} & LEAR training window (days); window of each owner (0 = no LEAR)\\
+\bottomrule\end{longtable}
+\part{Running the experiments}
+\section{Launcher: \code{run_all.py}}
+\subsection{settings (run\_all)}\label{fn:ra_set}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{run_all.py}, lines 19--24\\
+What it does & Paths of the results and logs, one thread per job for the numerical libraries, and the storage grid.\\
+Input & --\\
+Output & \code{OUT}, \code{LOG}, \code{ENV}, \code{E_GRID}, \code{N_GRID}\\
+Called by & --\\
+In the model & $E\in\{48,\dots,1600\}$ MWh, $N\in\{1,\dots,200\}$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=19,caption={settings (run\_all) -- \texttt{run\_all.py}}]
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "results")
+LOG = os.path.join(OUT, "logs")
+ENV = dict(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", PYTHONUNBUFFERED="1")   # one core per job
+E_GRID = [48, 192, 384, 800, 1600]                        # total storage (MWh)
+N_GRID = [1, 10, 30, 100, 200]                            # number of batteries
+\end{lstlisting}
+\subsection{jobs(scope)}\label{fn:ra_jobs}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{run_all.py}, lines 27--37\\
+What it does & The list of runs: 2 short test jobs, or the 4 main runs and the 50 grid runs (largest storage first).\\
+Input & \code{scope} = \code{test} or \code{full}\\
+Output & list of (run name, owner type, arguments)\\
+Called by & \code{__main__}, \code{summary}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{2}{jobs(scope)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item test: lear1 and perfect, $E=192$, $N=10$, 12 days from 15 Jan
+\item main: \code{lear1}, \code{lear3}, \code{persistence}, \code{perfect}, 800 MWh, 100 batteries, from 1 Oct, $W=84$
+\item grid: every $(E, N)$ with \code{lear1} and \code{perfect}, from 15 Jan, $W=56$
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=27,caption={jobs(scope) -- \texttt{run\_all.py}}]
+def jobs(scope):
+    """(run name, owner type, options)"""
+    if scope == "test":
+        return [(f"_test_{m}", m, ["--first-day", "106", "--window", "56", "--storage-mwh", "192", "--n-batteries", "10", "--n-days", "12"]) for m in ("lear1", "perfect")]
+
+    J = [(f"_w48_main_{m}", m, ["--first-day", "0", "--window", "84"]) for m in ("lear1", "lear3", "persistence", "perfect")]   # 800 MWh, 100 batteries
+    for E in sorted(E_GRID, reverse=True):                                   # largest first: the longest jobs start early
+        for N in sorted(N_GRID, reverse=True):
+            for m in ("lear1", "perfect"):
+                J.append((f"_w48_grid_E{E}_N{N}_{m}", m, ["--first-day", "106", "--window", "56", "--storage-mwh", str(E), "--n-batteries", str(N)]))
+    return J
+\end{lstlisting}
+\subsection{WORLD\_A\_READY, world\_b\_finished(file\_b, options)}\label{fn:ra_fin}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{run_all.py}, lines 40--51\\
+What it does & \code{WORLD_A_READY}: one signal per lear1 job, set when its world A is ready (the perfect job of the same configuration waits for it). \code{world_b_finished}: a world B file counts as finished only if it holds every day of the run; \code{world_b.py} saves every 20 days, so a stopped run leaves a file with fewer days (\code{ndone}) and is done again.\\
+Input & path of the world B file, options of the job\\
+Output & True / False\\
+Called by & \code{run}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=40,caption={WORLD\_A\_READY, world\_b\_finished(file\_b, options) -- \texttt{run\_all.py}}]
+WORLD_A_READY = {}   # one signal per lear1 job: its world A is ready (the perfect job of the same configuration copies it)
+
+
+def world_b_finished(file_b, options):
+    """True if the world B file holds every day of the run. world_b.py saves every 20 days, so a run that was stopped
+    leaves a file with fewer days (ndone): that run is not finished and is done again."""
+    import pickle
+    if not os.path.exists(file_b):
+        return False
+    saved = pickle.load(open(file_b, "rb"))
+    n_days = int(dict(zip(options[::2], options[1::2])).get("--n-days", 0)) or len(saved["info"]["dates"])
+    return saved["ndone"] >= n_days
+\end{lstlisting}
+\subsection{run(job)}\label{fn:ra_run}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{run_all.py}, lines 54--89\\
+What it does & One job: world A (unless its file exists), then world B. Perfect owners copy the lear1 world A of the same configuration.\\
+Input & (run name, owner type, options)\\
+Output & (run name, status, seconds)\\
+Called by & \code{__main__} (thread pool)\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{4}{run(job)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item perfect: wait for the lear1 world A (\code{WORLD_A_READY}) and copy \code{dk1_bench<run_name>.pkl}
+\item world B finished (\code{world_b_finished}): skip
+\item run \code{world_a.py} if its file is missing (log \code{A<run_name>.log}); set the signal of this job
+\item run \code{world_b.py} (log \code{B<run_name>.log})
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=54,caption={run(job) -- \texttt{run\_all.py}}]
+def run(job):
+    """One job: world A (unless its file exists), then world B. Returns (run name, status, seconds)."""
+    run_name, owner_type, options = job
+    file_a = os.path.join(OUT, f"dk1_bench{run_name}.pkl")
+    file_b = os.path.join(OUT, f"dk1_{owner_type}{run_name}.pkl")
+
+    # perfect owners: wait for the lear1 world A of the same configuration and copy it
+    if owner_type == "perfect" and not os.path.exists(file_a):
+        lear1_run_name = run_name[: -len("perfect")] + "lear1"
+        if lear1_run_name in WORLD_A_READY:
+            WORLD_A_READY[lear1_run_name].wait()
+        if os.path.exists(os.path.join(OUT, f"dk1_bench{lear1_run_name}.pkl")):
+            shutil.copyfile(os.path.join(OUT, f"dk1_bench{lear1_run_name}.pkl"), file_a)
+
+    if world_b_finished(file_b, options):
+        if run_name in WORLD_A_READY:
+            WORLD_A_READY[run_name].set()
+        return run_name, "skipped", 0.0
+
+    command = lambda script: [sys.executable, os.path.join(HERE, script), owner_type, "--run-name", run_name, "--out", OUT] + options
+    process_env = dict(os.environ, **ENV)
+    start_time = time.time()
+
+    try:
+        if not os.path.exists(file_a):
+            with open(os.path.join(LOG, f"A{run_name}.log"), "w") as log_file:
+                if subprocess.call(command("world_a.py"), env=process_env, cwd=HERE, stdout=log_file, stderr=subprocess.STDOUT):
+                    return run_name, f"FAILED world A (see {LOG}/A{run_name}.log)", time.time() - start_time
+    finally:
+        if run_name in WORLD_A_READY:                     # release the perfect job waiting for this world A
+            WORLD_A_READY[run_name].set()
+
+    with open(os.path.join(LOG, f"B{run_name}.log"), "w") as log_file:
+        if subprocess.call(command("world_b.py"), env=process_env, cwd=HERE, stdout=log_file, stderr=subprocess.STDOUT):
+            return run_name, f"FAILED world B (see {LOG}/B{run_name}.log)", time.time() - start_time
+    return run_name, "done", time.time() - start_time
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{run_name, owner_type, options} & the job & --\\
+\code{file_a, file_b} & result files of world A and B & --\\
+\code{lear1_run_name} & run of the lear1 owners with the same configuration & --\\
+\code{command(script)} & command line of world\_a.py or world\_b.py & --\\
+\code{process_env} & environment of the process: the current one plus \code{ENV} & --\\
+\code{log_file} & open log file & --\\
+\bottomrule\end{tabularx}
+\subsection{summary()}\label{fn:ra_sum}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{run_all.py}, lines 92--116\\
+What it does & Mean over the evaluation days (main: last 100, grid: last 50) of the value of storage, the loss of world B, $w'$ and the battery profit.\\
+Input & --\\
+Output & \code{results/summary_w48.csv}\\
+Called by & \code{__main__}, \code{--summary}\\
+In the model & $V$, $\sum_d\Delta SW_d/\sum_d V_d$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=92,caption={summary() -- \texttt{run\_all.py}}]
+def summary():
+    """Mean over the evaluation days (main: last 100, grid: last 50): value of storage V (world A), loss of world B."""
+    import pickle, numpy as np, pandas as pd
+    rows = []
+    for run_name, owner_type, options in jobs("full") + jobs("test"):
+        file_a, file_b = [os.path.join(OUT, f) for f in (f"dk1_bench{run_name}.pkl", f"dk1_{owner_type}{run_name}.pkl")]
+        if not (os.path.exists(file_a) and os.path.exists(file_b)):
+            continue
+
+        A = [r for r in pickle.load(open(file_a, "rb"))["bench"] if r is not None]
+        H = pickle.load(open(file_b, "rb"))["H"]
+        n = len(H["dSW"])
+        k = slice(n - min(100 if "main" in run_name else (50 if "grid" in run_name else n), n), n)    # evaluation days
+        dS, V = np.array(H["dSW"][k]), np.array(H["V"][k])
+        opt = dict(zip(options[::2], options[1::2]))
+
+        rows.append(dict(run=run_name.strip("_"), mode=owner_type, days=n, E=opt.get("--storage-mwh", "800"), N=opt.get("--n-batteries", "100"),
+                         V_A=V.mean(), loss_B=dS.mean(), loss_pct=100 * dS.sum() / max(V.sum(), 1.0),
+                         wA=np.mean([r["w48"].mean() for r in A[k]]), wB=np.mean([w.mean() for w in H.get("w48", [np.nan])]),
+                         profit_B=np.mean([p.sum() for p in H["prof"][k]])))
+
+    T = pd.DataFrame(rows)
+    T.to_csv(os.path.join(OUT, "summary_w48.csv"), index=False)
+    pd.set_option("display.width", 200)
+    print(T.round(1).to_string() if len(T) else "no finished runs yet")
+\end{lstlisting}
+\subsection{\_\_main\_\_ (run\_all)}\label{fn:ra_main}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{run_all.py}, lines 119--142\\
+What it does & Command line: summary only, or every job of the scope on a pool of workers, then the summary.\\
+Input & \code{--scope}, \code{--workers}, \code{--summary}\\
+Output & --\\
+Called by & the user\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=119,caption={\_\_main\_\_ (run\_all) -- \texttt{run\_all.py}}]
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--scope", choices=["test", "full"], default="full")
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    ap.add_argument("--summary", action="store_true")
+    a = ap.parse_args()
+    os.makedirs(LOG, exist_ok=True)
+
+    if a.summary:
+        summary()
+        sys.exit()
+
+    J = jobs(a.scope)
+    start_time = time.time()
+    for run_name, owner_type, _ in J:
+        if owner_type == "lear1":
+            WORLD_A_READY[run_name] = threading.Event()
+
+    print(f"{len(J)} jobs, {a.workers} workers; logs in {LOG}", flush=True)
+    with ThreadPoolExecutor(a.workers) as ex:
+        for i, f in enumerate(as_completed([ex.submit(run, j) for j in J])):
+            run_name, status, seconds = f.result()
+            print(f"[{i + 1}/{len(J)}] {run_name}: {status} ({seconds / 60:.1f} min, total {(time.time() - start_time) / 60:.1f} min)", flush=True)
+    summary()
+\end{lstlisting}
+\section{Options of a run: \code{m2/experiment.py}}
+\subsection{arguments(doc)}\label{fn:ex_args}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/experiment.py}, lines 11--24\\
+What it does & Owner types and the options of \code{world_a.py} and \code{world_b.py}: \code{--run-name}, \code{--first-day}, \code{--window}, \code{--storage-mwh}, \code{--n-batteries}, \code{--n-days}, \code{--out}.\\
+Input & command line\\
+Output & \code{a}: mode, run\_name, first\_day, window, storage\_mwh, n\_batteries, n\_days, out\\
+Called by & \code{world_a.py}, \code{world_b.py}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=11,caption={arguments(doc) -- \texttt{m2/experiment.py}}]
+MODES = ("perfect", "persistence", "lear1", "lear3")
+
+
+def arguments(doc):
+    ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("mode", choices=MODES, help="owner type")
+    ap.add_argument("--run-name", required=True, help="run name, e.g. _w48_main_lear1 (the result files are named with it)")
+    ap.add_argument("--first-day", type=int, default=0, help="first day (0 = 1 Oct 2024; the grid starts at 106 = 15 Jan 2025)")
+    ap.add_argument("--window", type=int, default=84, help="LEAR window in days (lear1, perfect, and tomorrow's forecast)")
+    ap.add_argument("--storage-mwh", type=float, default=None, help="total storage (MWh); default 8 MWh per battery")
+    ap.add_argument("--n-batteries", type=int, default=100, help="number of batteries")
+    ap.add_argument("--n-days", type=int, default=0, help="simulate only this many days (0 = until 30 Apr 2025)")
+    ap.add_argument("--out", default="results", help="folder of the result files")
+    return ap.parse_args()
+\end{lstlisting}
+\subsection{Experiment (class)}\label{fn:ex_exp}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/experiment.py}, lines 27--49\\
+What it does & The system of one run: all daily cases, the days simulated from $d_0$, the LEAR model and the LEAR window of each battery.\\
+Input & \code{a} (options)\\
+Output & \code{cases_all}, \code{cases}, \code{dates}, \code{n_days}, \code{N}, \code{lear}, \code{types}, \code{windows}\\
+Called by & \code{world_a.py}, \code{world_b.py}\\
+In the model & owner type $k(e)$, window $W_k$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{8}{Experiment (class)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item cases of every day (\code{all_cases}); keep those from $d_0$
+\item LEAR object with demand, renewables and weekday of the simulated days
+\item types: lear1 $W$ for all; lear3 56/84/112 in turn; persistence and perfect 0
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=27,caption={Experiment (class) -- \texttt{m2/experiment.py}}]
+class Experiment:
+    """The system of one run (all days, the days simulated from d0), the LEAR model and each battery's owner type."""
+
+    def __init__(self, a):
+        self.mode, self.window, self.first_day = a.mode, a.window, a.first_day
+        self.cases_all, self.info_all = all_cases(n_batteries=a.n_batteries, total_mwh=a.storage_mwh)
+        self.cases = self.cases_all[a.first_day:]
+        self.dates = self.info_all["dates"][a.first_day:]
+        self.n_days = a.n_days or len(self.cases)
+        self.N = len(self.cases[0]["ess"])
+
+        # LEAR inputs known in advance: demand, renewables and weekday of the simulated days
+        self.lear = Lear(np.array([c["D"][0] for c in self.cases]), np.array([c["generators"][0]["blocks"][0][1] for c in self.cases]),
+                         np.array(list(pd.to_datetime(self.dates).dayofweek)))
+
+        # LEAR window of each battery (0 = no LEAR: persistence or perfect owners)
+        if a.mode == "lear1":
+            self.types = np.full(self.N, a.window)
+        elif a.mode == "lear3":
+            self.types = np.array([56, 84, 112])[np.arange(self.N) % 3]
+        else:
+            self.types = np.zeros(self.N, int)
+        self.windows = sorted(set(self.types.tolist()) - {0})
+\end{lstlisting}
+\subsection{noisy(base, seed, jitter)}\label{fn:ex_noisy}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/experiment.py}, lines 52--56\\
+What it does & A battery's own forecast: the common forecast times $(1+u)$, $u\sim U(-2\%,2\%)$ per hour; in world B plus a $10^{-4}$ jitter that breaks exact ties.\\
+Input & common forecast, seed, jitter\\
+Output & own forecast (24)\\
+Called by & \code{world_a.py}, \code{world_b.py}, figures, timing\\
+In the model & $\hat\lambda_{et}=\hat\lambda^{k(e)}_t(1+u_{et})$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=52,caption={noisy(base, seed, jitter) -- \texttt{m2/experiment.py}}]
+def noisy(base, seed, jitter=False):
+    """A battery's own forecast: common forecast x (1 + U(-ERR, ERR)), plus a 1e-4 jitter that breaks exact ties."""
+    r = np.random.default_rng(seed)
+    f = np.maximum(base * (1 + r.uniform(-ERR, ERR, T)), 0.0)
+    return f + r.uniform(-1e-4, 1e-4, T) if jitter else f
+\end{lstlisting}
+\section{World A, the loop over the days: \code{world_a.py} (calls \code{soc_design.clear_day})}
+\subsection{setup (world A)}\label{fn:wa_setup}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{world_a.py}, lines 20--32\\
+What it does & Options, the system, the accounting values and capacities of the batteries, and empty histories.\\
+Input & --\\
+Output & \code{X}, \code{wfix}, \code{smax}, \code{PA}, \code{s0}, \code{ty}\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=20,caption={setup (world A) -- \texttt{world\_a.py}}]
+a = arguments(__doc__)
+X = Experiment(a)
+FC = a.mode
+N, nd, D0 = X.N, X.n_days, a.first_day
+ess = X.cases[0]["ess"]
+wfix = np.array([S["w_account"] for S in ess])                    # accounting values of stored energy
+smax = np.array([S["soc_max"] for S in ess])
+
+PA = np.zeros((nd, T))                                    # world A's price history
+s0 = np.zeros(N)                                          # the batteries start empty
+R = [None] * D0
+t0 = time.time()
+ty = X.types if FC in ("lear1", "lear3") else np.full(N, a.window)
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{wfix} & accounting value of each battery & $\bar w_e$\\
+\code{PA} & world A's price history (days $\times$ 24) & $\lambda^\star$\\
+\code{s0} & energy of each battery at the start of the day & $s_{e,0}$\\
+\code{ty} & LEAR window of each owner (perfect: $W$) & $W_{k(e)}$\\
+\bottomrule\end{tabularx}
+\subsection{day loop (world A)}\label{fn:wa_loop}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{world_a.py}, lines 34--68\\
+What it does & Each day: forecasts by window, each owner's own forecasts and $w'$, the ISO's SOC programme, the welfare with $\bar w$, and the energy carried to the next day.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & world A, Sections 3.1 and 3.3 of the code map\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{11}{day loop (world A)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item $S_d$ = batteries with today's start energy
+\item tomorrow $f^2_W$: \code{forecast_next} from day 8 (persistence: none); today $f^1_W$: day 0 $\lambda^{\text{no}}$, persistence $\lambda^\star_{d-1}$, else \code{forecast}
+\item own forecasts \code{F1}, \code{F2} (\code{noisy}, seeds $[11,k,e]$ and $[13,k,e]$)
+\item $w'_e$ = \code{end_value}; last day $\bar w_e$
+\item \code{clear_day(case, s0, wv)}: SOC LP; $\lambda^{\text{no}}$ stored as \code{lam0}
+\item $SW^A_d = SW - \sum_e (w'_e-\bar w_e)(s_{e,24}-s_{e,0})$, $V_d = SW^A_d - SW^{\text{no}}_d$
+\item store; $s_{e,0}\leftarrow s_{e,24}$
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=34,caption={day loop (world A) -- \texttt{world\_a.py}}]
+for k in range(nd):
+    d = D0 + k
+    case = X.cases_all[d]
+    Sd = [dict(S, soc_start=float(x)) for S, x in zip(case["ess"], s0)]
+
+    # ---- forecasts of tomorrow (f2) and of today (f1), by LEAR window
+    f2 = {W: X.lear.forecast_next(PA, k, W) if (k >= 8 and FC != "persistence") else None for W in (X.windows or [a.window])}
+    if k == 0:
+        f1 = {W: prices_without_storage(case) for W in f2}
+    elif FC == "persistence":
+        f1 = {W: PA[k - 1].copy() for W in f2}
+    else:
+        f1 = {W: X.lear.forecast(PA, k, W) for W in f2}
+
+    # ---- each battery's own forecasts and its end value w' (last day: the accounting value w)
+    F1 = [noisy(f1[ty[e]], [11, k, e]) for e in range(N)]
+    F2 = [noisy(f2[ty[e]] if f2[ty[e]] is not None else f1[ty[e]], [13, k, e]) for e in range(N)]
+    wv = wfix.copy() if k + 1 >= nd else np.array([end_value(S, F1[e], F2[e]) for e, S in enumerate(Sd)])
+
+    # ---- the ISO clears the day
+    r = clear_day(case, s0, wv)
+    r["lam0"] = prices_without_storage(case)
+    sT = np.clip(r["s"][:, -1], 0.0, smax)
+
+    # welfare with the energy kept counted at w, not at w'
+    r["SW_w48"] = r["SW"]
+    r["SW"] = r["SW"] - float(np.dot(wv - wfix, sT - s0))
+    r["V"] = r["SW"] - r["SWno"]
+    r["w48"] = wv
+
+    # ---- record the day; tomorrow starts with the energy left tonight
+    R.append(r)
+    PA[k] = r["lam"]
+    s0 = sT
+    print(k, X.dates[k], "V %.0f" % r["V"], "w' mean %.1f" % wv.mean(), "%.0fs" % (time.time() - t0), flush=True)
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{f1, f2} & common forecasts of today / tomorrow, by window & $\hat\lambda^W_d,\ \hat\lambda^W_{d+1}$\\
+\code{F1, F2} & own forecasts of each battery & $f^1_e,\ f^2_e$\\
+\code{wv} & end values sent today & $w'_e$\\
+\code{r} & result of \code{clear_day} (and \code{lam0}, \code{SW_w48}, \code{w48}) & --\\
+\code{sT} & energy at midnight & $s_{e,24}$\\
+\bottomrule\end{tabularx}
+\subsection{save (world A)}\label{fn:wa_save}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{world_a.py}, lines 70--72\\
+What it does & Writes \code{dk1_bench<suf>.pkl}: \code{info}, \code{bench} (one dict per day), \code{FC}.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=70,caption={save (world A) -- \texttt{world\_a.py}}]
+os.makedirs(a.out, exist_ok=True)
+pickle.dump(dict(info=X.info_all, bench=R, FC=FC), open(os.path.join(a.out, f"dk1_bench{a.run_name}.pkl"), "wb"))
+print("saved", a.run_name, "%.0fs" % (time.time() - t0))
+\end{lstlisting}
+\section{World B, the loop over the days: \code{world_b.py} (calls \code{owner} and \code{hourly_market})}
+\subsection{setup (world B)}\label{fn:wb_setup}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{world_b.py}, lines 22--35\\
+What it does & Options, the system, world A of the same run, empty price history and results; owners start where the ISO starts.\\
+Input & --\\
+Output & \code{B}, \code{P}, \code{H}, \code{S0}, \code{SMAX}, \code{W_}\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=22,caption={setup (world B) -- \texttt{world\_b.py}}]
+a = arguments(__doc__)
+X = Experiment(a)
+MODE, WIN = a.mode, a.window
+B = pickle.load(open(os.path.join(a.out, f"dk1_bench{a.run_name}.pkl"), "rb"))["bench"][a.first_day:]     # world A, one dict per day
+INFO = dict(X.info_all, dates=X.dates)
+NDAY, N, TYPES = X.n_days, X.N, X.types
+ESS = X.cases[0]["ess"]
+SMAX = np.array([S["soc_max"] for S in ESS])
+W_ = np.array([S["w_account"] for S in ESS])                      # accounting values of stored energy
+
+P = np.zeros((NDAY, T))                                   # world B's price history
+H = {k: [] for k in ["lam", "SW", "dSW", "V", "shed", "und", "prof", "fc", "G0", "GC", "P0", "PC", "spill", "s0", "sT", "comp"]}
+S0 = np.array(B[0]["s0"], float) if "s0" in B[0] else np.zeros(N)   # owners start where the ISO starts
+t0 = time.time()
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{B} & world A, one dict per day & --\\
+\code{P} & world B's price history (days $\times$ 24) & $\lambda^B$\\
+\code{H} & results, one list entry per day & --\\
+\code{S0} & start energies in world B & $s_{e,0}$\\
+\bottomrule\end{tabularx}
+\subsection{day loop, forecasts and bids (world B)}\label{fn:wb_loop1}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{world_b.py}, lines 37--77\\
+What it does & Each day, part 1: common forecasts by type, each owner's own forecasts, its end value $w'$ and its hourly bids.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & world B steps 1--2 (plan at the forecast, bid prices)\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{14}{day loop, forecasts and bids (world B)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item case of the day with $s_{e,0}$ = world B's own end energies
+\item perfect: today $\lambda^\star_d$; tomorrow LEAR on world A's prices (\code{LA}); persistence: $\lambda^B_{d-1}$ for both
+\item LEAR types: \code{forecast(P, d, W)} and \code{forecast_next(P, d, W)} on world B's prices
+\item own forecasts \code{F} (with jitter), \code{F2}; $w'_e$ = \code{end_value} (perfect: from LEAR on world A)
+\item batteries with \code{w_account} $= w'_e$; \code{hourly_bids}
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=37,caption={day loop, forecasts and bids (world B) -- \texttt{world\_b.py}}]
+for d in range(NDAY):
+    case = copy.deepcopy(X.cases[d])
+    b = B[d]
+    for S, x in zip(case["ess"], S0):
+        S["soc_start"] = float(x)
+    ESSd = case["ess"]
+
+    # ---- 1. common forecasts of today (fc) and tomorrow (fcn), by type (0 or the LEAR window)
+    fc, fcn = {}, {}
+    if MODE == "perfect":
+        fc[0] = b["lam"].copy()
+    elif MODE == "persistence" or d == 0:
+        fc[0] = (b["lam0"] if d == 0 else P[d - 1]).copy()
+
+    if MODE == "perfect":                                 # tomorrow: LEAR on world A's prices
+        LA = np.array([B[j]["lam"] for j in range(d + 1)] + [np.zeros(T)] * (NDAY - d - 1))
+        fcn[0] = X.lear.forecast_next(LA, d, WIN) if d >= 8 else (b["lam0"] if d == 0 else LA[d - 1]).copy()
+    elif MODE == "persistence" or d == 0:
+        fcn[0] = fc[0].copy()
+
+    for W in X.windows:                                   # lear1 / lear3
+        if d == 0:
+            fc[W] = b["lam0"].copy()
+            fcn[W] = fc[W].copy()
+        else:
+            fc[W] = X.lear.forecast(P, d, W)
+            fcn[W] = X.lear.forecast_next(P, d, W) if d >= 8 else fc[W].copy()
+
+    # ---- 2. each battery: own forecasts, end value w', bids
+    F = [noisy(fc[TYPES[e]] if TYPES[e] in fc else fc[0], [11, d, e], jitter=True) for e in range(N)]
+    ESSb = ESSd
+    if d + 1 < NDAY:                                      # last day: w' = w
+        F2 = [noisy(fcn[TYPES[e]] if TYPES[e] in fcn else fcn[0], [13, d, e]) for e in range(N)]
+        Fw = F
+        if MODE == "perfect":                             # w' from LEAR forecasts on world A's prices, not from lambda*
+            f1 = b["lam0"].copy() if d == 0 else X.lear.forecast(LA, d, WIN)
+            Fw = [noisy(f1, [11, d, e]) for e in range(N)]
+        wv = [end_value(S, Fw[e], F2[e]) for e, S in enumerate(ESSd)]
+        ESSb = [dict(S, w_account=x) for S, x in zip(ESSd, wv)]
+        H.setdefault("w48", []).append(np.array(wv))
+    bl = [hourly_bids(S, F[e], e, d) for e, S in enumerate(ESSb)]
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{fc, fcn} & common forecasts of today / tomorrow, by type & $\hat\lambda^k_d,\ \hat\lambda^k_{d+1}$\\
+\code{LA} & world A's prices up to today (perfect owners) & $\lambda^\star$\\
+\code{F, F2, Fw} & own forecast of today (bids), of tomorrow, of today for $w'$ & $\hat\lambda_e,\ f^2_e,\ f^1_e$\\
+\code{wv, ESSb} & end values; batteries with \code{w_account} $=w'_e$ for the bids & $w'_e$\\
+\code{bl} & bids of every battery (prices and blocks) & $u, c, p^0, g^0$\\
+\bottomrule\end{tabularx}
+\subsection{day loop, market and welfare (world B)}\label{fn:wb_loop2}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{world_b.py}, lines 79--116\\
+What it does & Each day, part 2: hourly market and real time (\code{evaluate}), profits, welfare and loss against world A, results; saved every 20 days.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & world B steps 3--5\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{15}{day loop, market and welfare (world B)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item \code{evaluate}: 24 hourly clearings, repair, redispatch; $\lambda^B_d$ into \code{P}
+\item profit of each battery minus $\bar w_e s_{e,0}$
+\item $SW^B_d = SW - \sum_e \bar w_e s_{e,0}$; $\Delta SW_d = SW^A_d - SW^B_d$
+\item store in \code{H}; $s_{e,0}\leftarrow s_{e,24}$; save every 20 days and at the end
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=79,caption={day loop, market and welfare (world B) -- \texttt{world\_b.py}}]
+    # ---- 3. market, real time, welfare
+    out = evaluate(case, [x[1] for x in bl])
+    da = out["da"]
+    w = out["welfare"]
+    lam = np.array(da["lam"])
+    P[d] = lam
+
+    # profit of each battery, minus the value of the energy it inherited (so that it telescopes like the welfare)
+    pr = [profit(S, da["p"][e], da["g"][e], out["p_rt"][e], out["g_rt"][e], out["s_rt"][e][-1], da["lam"]) - S["w_account"] * S["soc_start"]
+          for e, S in enumerate(ESSd)]
+    sT = np.clip(np.array([out["s_rt"][e][-1] for e in range(N)], float), 0.0, SMAX)
+    SWd = w["SW"] - float(np.dot(W_, S0))                 # the value of the inherited energy is subtracted (telescopes)
+
+    # ---- record the day; tomorrow starts with the energy left tonight
+    H["lam"].append(lam)
+    H["SW"].append(SWd)
+    H["dSW"].append(b["SW"] - SWd)
+    H["s0"].append(S0.copy())
+    H["sT"].append(sT.copy())
+    H["V"].append(b["V"])
+    H["comp"].append(dict(gen=w["gen"], red=w["red"], shed=w["shed"], deg=w["deg"], term=w["term"], term0=float(np.dot(W_, S0)),
+                          cons=float(np.dot(da["lam"], case["D"][0]) * DT)))
+    S0 = sT
+    H["shed"].append(DT * out["shed_rt"].sum())
+    H["und"].append(out["undeliverable"])
+    H["prof"].append(np.array(pr))
+    H["fc"].append({k: v.copy() for k, v in fc.items()})
+    H["spill"].append(DT * out["spill"])
+    H["G0"].append(np.array([x[0]["g0"] for x in bl], np.float32))      # offered discharge
+    H["GC"].append(np.array(da["g"], np.float32))                        # cleared discharge
+    H["P0"].append(np.array([x[0]["p0"] for x in bl], np.float32))      # offered charge
+    H["PC"].append(np.array(da["p"], np.float32))                        # cleared charge
+
+    print(d, X.dates[d], "dSW/V %.1f%%" % (100 * H["dSW"][-1] / max(b["V"], 1.0)), "gap %.1f" % np.abs(lam - b["lam"]).mean(),
+          "shed %.0f (opt %.0f)" % (H["shed"][-1], b["shed"].sum()), "%.0fs" % (time.time() - t0), flush=True)
+    if (d + 1) % 20 == 0 or d == NDAY - 1:                # save every 20 days and at the end
+        pickle.dump(dict(H=H, MODE=MODE, ERR=ERR, TYPES=TYPES, info=INFO, ndone=d + 1),
+                    open(os.path.join(a.out, f"dk1_{MODE}{a.run_name}.pkl"), "wb"))
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{out, da, w} & result of \code{evaluate}, its day-ahead part, its welfare & $\lambda^B$\\
+\code{pr} & profit of each battery & --\\
+\code{SWd} & world B's welfare minus $\sum_e\bar w_e s_{e,0}$ & $SW^B_d$\\
+\bottomrule\end{tabularx}
+\part{The library \code{Code/m2}}
+\section{Constants and the test system: \code{m2/__init__.py}, \code{m2/system.py}}
+\subsection{constants (m2)}\label{fn:m2_const}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/__init__.py}, lines 9--13\\
+What it does & Constants shared by all modules.\\
+Input & --\\
+Output & \code{T}, \code{DT}, \code{VOLL}, \code{PSI}, \code{ERR}, \code{DELTA}\\
+Called by & every module\\
+In the model & $T$, VOLL, $\psi$, $\delta$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=9,caption={constants (m2) -- \texttt{m2/\_\_init\_\_.py}}]
+T, DT = 24, 1.0          # hours per day, hours per period
+VOLL = 1000.0            # value of lost load = price cap (EUR/MWh)
+PSI = 10.0               # real-time redispatch premium (EUR/MWh moved)
+ERR = 0.02               # individual multiplicative forecast error of every battery (+-2 %, uniform)
+DELTA = 0.01             # price spread of the planned block in the hourly bids (EUR/MWh)
+\end{lstlisting}
+\subsection{settings (system)}\label{fn:sy_set}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/system.py}, lines 19--25\\
+What it does & Location of the data file and the thermal supply curve.\\
+Input & environment variable \code{M2_DATA}\\
+Output & \code{DK1_CSV_PATH}, \code{THERMAL_CAPACITY_MW}, \code{N_THERMAL_BLOCKS}, \code{COST_FIRST_MW}, \code{COST_LAST_MW}\\
+Called by & --\\
+In the model & $K$, $c_j$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{17}{settings (system)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item \code{DK1_CSV_PATH} = \code{Data/dk1/...csv} of the repository (or \code{M2_DATA})
+\item $K=210$ MW; 100 blocks; marginal cost from 35 to 65 EUR/MWh
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=19,caption={settings (system) -- \texttt{m2/system.py}}]
+# DK1 hourly settlement data (set M2_DATA to use another file)
+DK1_CSV_PATH = os.environ.get("M2_DATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Data",
+                                                          "dk1", "dk1_settlement_2024Oct_2025Apr.csv")
+
+THERMAL_CAPACITY_MW = 210.0      # thermal capacity (MW); with it the SOC optimum sheds no load for storage of 192 MWh or more
+N_THERMAL_BLOCKS = 100           # blocks of the thermal supply curve
+COST_FIRST_MW, COST_LAST_MW = 35.0, 65.0   # marginal cost of the first and of the last MW (EUR/MWh)
+\end{lstlisting}
+\subsection{load\_daily\_profiles()}\label{fn:sy_load}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/system.py}, lines 28--45\\
+What it does & Reads the DK1 csv, builds demand (gross consumption) and renewables (wind + solar), scales both by $k = 200/\bar D$ and forces 24 hours per day (daylight-saving days).\\
+Input & csv\\
+Output & \code{days} = list of (date, demand, renewables); \code{scale}\\
+Called by & \code{all_cases}, figures\\
+In the model & $D_{d,t}$, $R_{d,t}$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{18}{load\_daily\_profiles()}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item read the csv; \code{demand} = gross consumption, \code{renewables} = wind + solar
+\item $k = 200/\bar D$
+\item for every day: $D_{d,t}=kD$, $R_{d,t}=kR$, averaged by hour of day and filled to exactly 24 hours
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=28,caption={load\_daily\_profiles() -- \texttt{m2/system.py}}]
+def load_daily_profiles():
+    """Days of 24 hourly values: [(date, demand, renewables)] scaled to mean demand 200 MW, and the factor scale."""
+    raw = pd.read_csv(DK1_CSV_PATH, parse_dates=["HourDK"]).set_index("HourDK").sort_index()
+
+    # demand, and renewables = wind + solar (including the solar consumed on site)
+    demand = raw.GrossConsumptionMWh
+    renewables = (raw.filter(like="Wind").sum(axis=1) + raw.filter(regex="^SolarPower(Lt|Ge)").sum(axis=1)
+                  + raw.SolarPowerSelfConMWh.fillna(0))
+
+    # one factor for both series, so that the mean demand is 200 MW
+    scale = 200.0 / demand.mean()
+
+    days = []
+    for day, day_hours in pd.DataFrame(dict(D=demand * scale, R=renewables * scale)).groupby(demand.index.normalize()):
+        # days with a clock change have 23 or 25 hours: average by hour of day, then fill to 24 values
+        day_24h = day_hours.groupby(day_hours.index.hour).mean().reindex(range(24)).interpolate().bfill().ffill()
+        days.append((day, day_24h.D.values, day_24h.R.values))
+    return days, scale
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{raw} & hourly table read from the csv & --\\
+\code{demand, renewables} & hourly series of the whole period & $D, R$\\
+\code{scale} & scaling factor & $k$\\
+\code{day_hours, day_24h} & the hours of one day; the same day with 24 values & --\\
+\bottomrule\end{tabularx}
+\subsection{build\_fleet(thermal\_mw, n\_batteries, seed, total\_mwh, duration\_h, wear\_range)}\label{fn:sy_fleet}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/system.py}, lines 48--81\\
+What it does & Thermal blocks and batteries: 100 equal blocks with costs from 35.15 to 64.85 EUR/MWh; batteries of equal size and 2 hours, with random efficiencies, wear and accounting value.\\
+Input & $K$, $N$, seed, total storage\\
+Output & \code{block_mw}, \code{block_cost}, \code{ess}\\
+Called by & \code{all_cases}, figures\\
+In the model & $\bar q_j$, $c_j$; $a_e, b_e, \varepsilon_e, \zeta_e, \bar s_e, \bar p_e, \bar g_e, \bar w_e$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{19}{build\_fleet(thermal\_mw, n\_batteries, seed, total\_mwh, duration\_h, wear\_range)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item 100 blocks of $K/100$ MW, costs $c_j = 35 + 30\,(j-\tfrac12)/100$ EUR/MWh
+\item $\bar s = E/N$, $\bar p=\bar g=\bar s/2$
+\item for $e=1..N$: $a_e\sim U(0.86,0.94)$, $b_e\sim U(1,1.06)$, $\bar w_e\sim U(35,45)$, $\varepsilon_e=\zeta_e\sim U(0.5,5)$, $\gamma_e=1$ (draws in this order)
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=48,caption={build\_fleet(thermal\_mw, n\_batteries, seed, total\_mwh, duration\_h, wear\_range) -- \texttt{m2/system.py}}]
+def build_fleet(thermal_mw=THERMAL_CAPACITY_MW, n_batteries=100, seed=1, total_mwh=800.0, duration_h=2.0,
+                wear_range=(0.5, 5.0)):
+    """Thermal blocks (capacities block_mw, costs block_cost) and the batteries.
+
+    Battery dict:
+      eta_charge          MWh stored per MWh charged
+      inv_eta_discharge   MWh taken from storage per MWh discharged (1 / discharge efficiency)
+      retention           share of the stored energy kept from one hour to the next (1 = no self-discharge)
+      wear_charge, wear_discharge   wear cost per MWh charged / discharged (EUR/MWh, equal)
+      soc_min, soc_max    energy limits (MWh)
+      soc_start           energy at the start of the day (MWh)
+      p_charge_max, p_discharge_max power limits (MW)
+      w_account           accounting value of stored energy (EUR/MWh)
+      node                node of the battery (one node: 0)
+    """
+    rng = np.random.default_rng(np.random.SeedSequence(seed).spawn(2)[1])
+
+    # thermal supply curve: N_THERMAL_BLOCKS equal blocks, each priced at the cost of its middle MW
+    block_mw = np.full(N_THERMAL_BLOCKS, thermal_mw / N_THERMAL_BLOCKS)
+    block_cost = COST_FIRST_MW + (COST_LAST_MW - COST_FIRST_MW) * (np.arange(N_THERMAL_BLOCKS) + 0.5) / N_THERMAL_BLOCKS
+
+    # batteries of equal size; the order of the random draws fixes every battery's data
+    battery_mwh = total_mwh / n_batteries
+    eta_charge = rng.uniform(0.86, 0.94, n_batteries)
+    inv_eta_discharge = rng.uniform(1.00, 1.06, n_batteries)
+    w_account = rng.uniform(35, 45, n_batteries)
+    wear = rng.uniform(*wear_range, n_batteries)
+
+    ess = [dict(node=0, eta_charge=float(eta_charge[e]), inv_eta_discharge=float(inv_eta_discharge[e]), retention=1.0,
+                wear_charge=float(wear[e]), wear_discharge=float(wear[e]), soc_min=0.0, soc_max=battery_mwh,
+                soc_start=0.0, p_charge_max=battery_mwh / duration_h, p_discharge_max=battery_mwh / duration_h,
+                w_account=float(w_account[e]))
+           for e in range(n_batteries)]
+    return block_mw, block_cost, ess
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{rng} & random generator (seed 1, second child) & --\\
+\code{block_mw, block_cost} & thermal blocks & $\bar q_j,\ c_j$\\
+\code{battery_mwh} & energy of each battery & $\bar s_e$\\
+\code{eta_charge, inv_eta_discharge} & efficiency factors drawn & $a_e,\ b_e$\\
+\code{w_account, wear} & accounting value; wear cost & $\bar w_e$; $\varepsilon_e=\zeta_e$\\
+\bottomrule\end{tabularx}
+\subsection{day\_case(demand\_d, renewables\_d, block\_mw, block\_cost, ess, name)}\label{fn:sy_case}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/system.py}, lines 84--94\\
+What it does & The case of one day: renewables (free, capacity = what is available), then the 100 thermal blocks, the demand and a copy of the batteries. Ramp limits are set so high that they never bind.\\
+Input & --\\
+Output & case (dict)\\
+Called by & \code{all_cases}\\
+In the model & $D_t$, $R_t$, $(c_j,\bar q_j)$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=84,caption={day\_case(demand\_d, renewables\_d, block\_mw, block\_cost, ess, name) -- \texttt{m2/system.py}}]
+def day_case(demand_d, renewables_d, block_mw, block_cost, ess, name=""):
+    """The case of one day: renewables (free, capacity = what is available), then the thermal blocks.
+    Ramp limits are set so high that they never bind."""
+    T = 24
+    generators = [dict(node=0, blocks=[(0.0, [float(x) for x in renewables_d])], ramp_up=1e6, ramp_down=1e6,
+                       kind="renewable", name="R")]
+    generators += [dict(node=0, blocks=[(float(block_cost[j]), [float(block_mw[j])] * T)], ramp_up=1e6, ramp_down=1e6,
+                        kind="thermal", name=f"G{j+1}")
+                   for j in range(len(block_mw))]
+    return dict(name=name, T=T, dt=1.0, n_nodes=1, generators=generators, D=np.asarray(demand_d, float)[None, :],
+                ess=copy.deepcopy(ess))
+\end{lstlisting}
+\subsection{all\_cases(n\_batteries, total\_mwh, seed)}\label{fn:sy_all}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/system.py}, lines 97--106\\
+What it does & One case per day and the common data.\\
+Input & $N$, $E$ (default 8 MWh per battery)\\
+Output & \code{cases}; \code{info} = scale, thermal\_mw, block\_mw, block\_cost, dates\\
+Called by & \code{Experiment}, figures, timing\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=97,caption={all\_cases(n\_batteries, total\_mwh, seed) -- \texttt{m2/system.py}}]
+def all_cases(n_batteries=100, total_mwh=None, seed=1):
+    """One case per day and the common data: scale, thermal_mw, thermal blocks, dates."""
+    days, scale = load_daily_profiles()
+    block_mw, block_cost, ess = build_fleet(THERMAL_CAPACITY_MW, n_batteries, seed,
+                                            total_mwh=float(total_mwh or 8.0 * n_batteries))
+
+    cases = [day_case(demand_d, renewables_d, block_mw, block_cost, ess, str(day.date()))
+             for day, demand_d, renewables_d in days]
+    return cases, dict(scale=scale, thermal_mw=THERMAL_CAPACITY_MW, block_mw=block_mw, block_cost=block_cost,
+                       dates=[str(day.date()) for day, _, _ in days])
+\end{lstlisting}
+\section{The ISO's SOC programme of one day: \code{m2/soc_design.py}}
+\subsection{\_LP (class)}\label{fn:sd_lp}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/soc_design.py}, lines 31--68\\
+What it does & Helper to build a sparse LP row by row: variables named by keys (\code{add_var}), rows as lists of (key, coefficient) (\code{eq}, \code{le}), assembled with \code{sparse}.\\
+Input & --\\
+Output & --\\
+Called by & \code{solve}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=31,caption={\_LP (class) -- \texttt{m2/soc\_design.py}}]
+class _LP:
+    """A linear programme built row by row: variables are named by keys, rows are lists of (key, coefficient)."""
+
+    def __init__(self):
+        self.column = {}                     # key -> column index
+        self.n_vars = 0
+        self.eq_rows, self.eq_rhs = [], []   # equality rows  (A_eq x  = b_eq)
+        self.le_rows, self.le_rhs = [], []   # inequality rows (A_ub x <= b_ub)
+
+    def add_var(self, key):
+        self.column[key] = self.n_vars
+        self.n_vars += 1
+
+    def _row(self, terms):
+        """[(key, coefficient)] -> {column: coefficient}; repeated keys are added up."""
+        row = {}
+        for key, coef in terms:
+            j = self.column[key]
+            row[j] = row.get(j, 0.0) + coef
+        return row
+
+    def sparse(self, rows):
+        """List of rows {column: coefficient} -> sparse matrix."""
+        r_idx, c_idx, vals = [], [], []
+        for i, row in enumerate(rows):
+            for j, coef in row.items():
+                r_idx.append(i)
+                c_idx.append(j)
+                vals.append(coef)
+        return sp.csr_matrix((vals, (r_idx, c_idx)), shape=(len(rows), self.n_vars))
+
+    def eq(self, terms, rhs):
+        self.eq_rows.append(self._row(terms))
+        self.eq_rhs.append(rhs)
+
+    def le(self, terms, rhs):
+        self.le_rows.append(self._row(terms))
+        self.le_rhs.append(rhs)
+\end{lstlisting}
+\subsection{solve(case)}\label{fn:sd_solve}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/soc_design.py}, lines 71--140\\
+What it does & Builds and solves the SOC programme of one day (single bus). The rows keep the order of the LP that produced the stored results, so the solver returns the same vertex.\\
+Input & case (batteries with \code{soc_start}, \code{w_account})\\
+Output & scipy result, column of every variable key (gen, angle, charge, discharge, soc)\\
+Called by & \code{prices_without_storage}, \code{clear_day}, timing\\
+In the model & $\min \sum_t\Delta t[\sum_j c_j q_{jt} + \sum_e(\varepsilon_e p_{et}+\zeta_e g_{et})] - \sum_e w_e s_{eT}$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{23}{solve(case)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item variables: blocks $q$, bus angle, then $p, g, s$ of every battery
+\item costs and bounds; $-w_e$ on $s_{eT}$
+\item balance of every hour (its dual is the price)
+\item bus angle $=0$ and generator ramps (never binding)
+\item SOC: $s_t=\gamma s_{t-1}+\Delta t\,\alpha p_t-\Delta t\,\beta g_t$; $\gamma s_{t-1}+\Delta t\,\alpha p_t\le\bar s$; $\gamma s_{t-1}-\Delta t\,\beta g_t\ge\underline s$
+\item HiGHS
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=71,caption={solve(case) -- \texttt{m2/soc\_design.py}}]
+def solve(case):
+    """Solve the SOC programme of one day (single bus). Returns (scipy result, column of every variable key).
+
+    Variable keys: ("gen", i, k, t) block k of generator i, ("angle", t) bus angle,
+                   ("charge", e, t), ("discharge", e, t), ("soc", e, t) of battery e."""
+    T, dt = case["T"], case["dt"]
+    generators, batteries = case["generators"], case["ess"]
+    lp = _LP()
+
+    # ---- variables, in this order: generator blocks, bus angle, then charge, discharge and energy of every battery
+    for i, gen in enumerate(generators):
+        for k in range(len(gen["blocks"])):
+            for t in range(T):
+                lp.add_var(("gen", i, k, t))
+    for t in range(T):
+        lp.add_var(("angle", t))
+    for e in range(len(batteries)):
+        for t in range(T):
+            lp.add_var(("charge", e, t))
+            lp.add_var(("discharge", e, t))
+            lp.add_var(("soc", e, t))
+    col = lp.column
+
+    # ---- costs and bounds; the energy left at midnight earns w' (a negative cost)
+    cost = np.zeros(lp.n_vars)
+    bounds = [(None, None)] * lp.n_vars
+    for i, gen in enumerate(generators):
+        for k, (block_cost, block_mw) in enumerate(gen["blocks"]):
+            for t in range(T):
+                cost[col["gen", i, k, t]] = dt * block_cost
+                bounds[col["gen", i, k, t]] = (0, block_mw[t])
+    for e, bat in enumerate(batteries):
+        for t in range(T):
+            bounds[col["charge", e, t]] = (0, bat["p_charge_max"])
+            bounds[col["discharge", e, t]] = (0, bat["p_discharge_max"])
+            cost[col["charge", e, t]] = dt * bat["wear_charge"]
+            cost[col["discharge", e, t]] = dt * bat["wear_discharge"]
+        cost[col["soc", e, T - 1]] -= bat["w_account"]
+
+    # ---- balance of every hour (the first T equality rows): its dual is the price
+    for t in range(T):
+        terms = [(("gen", i, k, t), -1) for i, gen in enumerate(generators) for k in range(len(gen["blocks"]))]
+        for e in range(len(batteries)):
+            terms += [(("discharge", e, t), -1), (("charge", e, t), 1)]
+        lp.eq(terms, -case["D"][0, t])
+
+    # ---- reference angle and generator ramps: kept only so that the LP has the same rows as before (never binding)
+    for t in range(T):
+        lp.eq([(("angle", t), 1)], 0)
+    for i, gen in enumerate(generators):
+        n_blocks = len(gen["blocks"])
+        for t in range(1, T):
+            ramp = [(("gen", i, k, t), 1) for k in range(n_blocks)] + [(("gen", i, k, t - 1), -1) for k in range(n_blocks)]
+            lp.le(ramp, gen["ramp_up"])
+            lp.le([(key, -coef) for key, coef in ramp], gen["ramp_down"])
+
+    # ---- state of charge: dynamics, then the upper and lower energy limits within the hour
+    for e, bat in enumerate(batteries):
+        alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
+        for t in range(T):
+            start = gamma * bat["soc_start"] if t == 0 else 0.0     # the start energy enters the first hour's right-hand side
+            before = [(("soc", e, t - 1), -gamma)] if t > 0 else []  # -gamma s_e,t-1
+            lp.eq([(("soc", e, t), 1), (("charge", e, t), -dt * alpha), (("discharge", e, t), dt * beta)] + before, start)
+            lp.le([(("charge", e, t), dt * alpha)] + [(key, -coef) for key, coef in before], bat["soc_max"] - start)
+            lp.le([(("discharge", e, t), dt * beta)] + before, -bat["soc_min"] + start)
+
+    res = linprog(cost, A_ub=lp.sparse(lp.le_rows) if lp.le_rows else None, b_ub=lp.le_rhs or None,
+                  A_eq=lp.sparse(lp.eq_rows), b_eq=lp.eq_rhs, bounds=bounds, method="highs")
+    assert res.status == 0, res.message
+    return res, col
+\end{lstlisting}
+\subsection{prices(res, case)}\label{fn:sd_prices}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/soc_design.py}, lines 143--145\\
+What it does & Prices = minus the duals of the first $T$ equality rows (the balances).\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & $\lambda^\star_t$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=143,caption={prices(res, case) -- \texttt{m2/soc\_design.py}}]
+def prices(res, case):
+    """Prices = duals of the T balance rows (the first T equality rows), in EUR/MWh."""
+    return np.array([-res.eqlin.marginals[t] / case["dt"] for t in range(case["T"])])
+\end{lstlisting}
+\subsection{with\_shedding(case, voll)}\label{fn:sd_shed}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/soc_design.py}, lines 148--153\\
+What it does & Copy of the case with a load-shedding block at VOLL of twice the peak demand.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & $x_t$ at VOLL\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=148,caption={with\_shedding(case, voll) -- \texttt{m2/soc\_design.py}}]
+def with_shedding(case, voll=VOLL):
+    """Copy of the case with a load-shedding block at VOLL (capacity twice the peak demand) as the last generator."""
+    out = copy.deepcopy(case)
+    shed_mw = max(float(out["D"][0].max()), 1.0) * 2.0
+    out["generators"].append(dict(node=0, blocks=[(voll, [shed_mw] * out["T"])], ramp_up=1e9, ramp_down=1e9))
+    return out
+\end{lstlisting}
+\subsection{prices\_without\_storage(case)}\label{fn:sd_nostor}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/soc_design.py}, lines 156--162\\
+What it does & Prices of the day without batteries (forecast of day 0, stored as \code{lam0}).\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & $\lambda^{\text{no}}_t$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=156,caption={prices\_without\_storage(case) -- \texttt{m2/soc\_design.py}}]
+def prices_without_storage(case):
+    """Prices of the day with no battery (lambda_no in the report)."""
+    no_storage = copy.deepcopy(case)
+    no_storage["ess"] = []
+    no_storage = with_shedding(no_storage)
+    res, _ = solve(no_storage)
+    return prices(res, no_storage)
+\end{lstlisting}
+\subsection{clear\_day(case, soc\_start, w\_end)}\label{fn:sd_clear}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/soc_design.py}, lines 165--191\\
+What it does & World A on one day: battery $e$ starts with \code{soc_start[e]} and values the energy left at midnight at \code{w_end[e]} (the $w'$ it sent); also the LP without storage.\\
+Input & case, start energies, end values\\
+Output & \code{lam}, \code{SW}, \code{V}, \code{SWno}, \code{p}, \code{g}, \code{s}, \code{shed}, \code{s0}\\
+Called by & \code{world_a.py}\\
+In the model & $\lambda^\star$, $p^\star, g^\star, s^\star$, $SW$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{27}{clear\_day(case, soc\_start, w\_end)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item copy with the start energies and end values; add the shedding block; \code{solve}
+\item schedules $p, g, s$ and the load shed from the solution
+\item $SW = -(\text{cost} + \sum_e w'_e\gamma_e^T s_{e,0})$; $SW^{\text{no}}$: the same LP without the batteries
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=165,caption={clear\_day(case, soc\_start, w\_end) -- \texttt{m2/soc\_design.py}}]
+def clear_day(case, soc_start, w_end):
+    """World A on one day: battery e starts with soc_start[e] MWh and values the energy left at midnight at w_end[e]
+    (the w' it sent). SW counts the energy left at w' (world_a.py recounts it at the fixed accounting value).
+
+    Returns dict(lam: prices, SW, V = SW - SWno, SWno: welfare without storage, p / g / s: charge, discharge and
+    energy (battery x hour), shed: load shed by hour, s0: start energy)."""
+    case = copy.deepcopy(case)
+    for bat, s0, w in zip(case["ess"], soc_start, w_end):
+        bat["soc_start"] = float(s0)
+        bat["w_account"] = float(w)
+    full = with_shedding(case)
+    res, col = solve(full)
+
+    # schedules (battery x hour); load shedding is the last generator, with one block
+    T, n_bat = full["T"], len(full["ess"])
+    schedule = lambda name: np.array([[res.x[col[name, e, t]] for t in range(T)] for e in range(n_bat)])
+    shed = np.array([res.x[col["gen", len(full["generators"]) - 1, 0, t]] for t in range(T)])
+
+    # welfare = -(cost) + value of the energy kept, minus the value of the energy inherited from yesterday
+    SW = -(res.fun + sum(bat["w_account"] * bat["retention"] ** T * bat["soc_start"] for bat in full["ess"]))
+
+    # welfare without storage (same day, same shedding block)
+    no_storage = copy.deepcopy(full)
+    no_storage["ess"] = []
+    SWno = -solve(no_storage)[0].fun
+    return dict(lam=prices(res, full), SW=SW, V=SW - SWno, SWno=SWno, p=schedule("charge"), g=schedule("discharge"),
+                s=schedule("soc"), shed=shed, s0=np.array([bat["soc_start"] for bat in case["ess"]]))
+\end{lstlisting}
+\section{The battery owner: \code{m2/owner.py}}
+\subsection{self\_schedule(bat, prices, T, dt)}\label{fn:ow_self}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 25--72\\
+What it does & The battery's optimal plan as a price taker at prices $\lambda$ (its own forecast).\\
+Input & battery, prices, horizon\\
+Output & scipy result ($x=[p, g, s]$), cost vector\\
+Called by & \code{end_value}, \code{_bid}\\
+In the model & $\min\sum_t\Delta t[(\varepsilon+\lambda_t)p_t+(\zeta-\lambda_t)g_t]-w s_T$ s.t. SOC rows\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{28}{self\_schedule(bat, prices, T, dt)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item costs $\Delta t(\varepsilon+\lambda_t)$ on $p_t$, $\Delta t(\zeta-\lambda_t)$ on $g_t$, $-w$ on $s_T$
+\item each hour: SOC dynamics, upper and lower limits within the hour
+\item bounds $0\le p\le\bar p$, $0\le g\le\bar g$; HiGHS
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=25,caption={self\_schedule(bat, prices, T, dt) -- \texttt{m2/owner.py}}]
+def self_schedule(bat, prices, T, dt):
+    """Plan of battery bat at the given prices over T hours. x = [p (T), g (T), s (T)].
+    Returns (scipy result, cost vector)."""
+    n = 3 * T
+    i_p = lambda t: t               # column of the charge p_t
+    i_g = lambda t: T + t           # column of the discharge g_t
+    i_s = lambda t: 2 * T + t       # column of the energy s_t at the end of hour t
+    alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
+
+    # cost: buying at the price plus wear, selling at the price minus wear; the energy left at the end is worth w
+    cost = np.zeros(n)
+    for t in range(T):
+        cost[i_p(t)] = dt * (bat["wear_charge"] + prices[t])
+        cost[i_g(t)] = dt * (bat["wear_discharge"] - prices[t])
+    cost[i_s(T - 1)] = -bat["w_account"]
+
+    A_eq, b_eq, A_ub, b_ub = [], [], [], []
+    start = gamma * bat["soc_start"]                     # energy carried into the first hour
+    for t in range(T):
+        # SOC dynamics: s_t = gamma s_t-1 + dt alpha p_t - dt beta g_t
+        row = np.zeros(n)
+        row[i_s(t)] = 1
+        row[i_p(t)] = -dt * alpha
+        row[i_g(t)] = dt * beta
+        if t > 0:
+            row[i_s(t - 1)] = -gamma
+        A_eq.append(row)
+        b_eq.append(0.0 if t > 0 else start)
+
+        # upper limit within the hour: gamma s_t-1 + dt alpha p_t <= smax
+        row = np.zeros(n)
+        row[i_p(t)] = dt * alpha
+        if t > 0:
+            row[i_s(t - 1)] = gamma
+        A_ub.append(row)
+        b_ub.append(bat["soc_max"] - (0.0 if t > 0 else start))
+
+        # lower limit within the hour: gamma s_t-1 - dt beta g_t >= smin
+        row = np.zeros(n)
+        row[i_g(t)] = dt * beta
+        if t > 0:
+            row[i_s(t - 1)] = -gamma
+        A_ub.append(row)
+        b_ub.append(-bat["soc_min"] + (0.0 if t > 0 else start))
+
+    bounds = [(0, bat["p_charge_max"])] * T + [(0, bat["p_discharge_max"])] * T + [(None, None)] * T
+    res = linprog(cost, A_ub=np.array(A_ub), b_ub=b_ub, A_eq=np.array(A_eq), b_eq=b_eq, bounds=bounds, method="highs")
+    return res, cost
+\end{lstlisting}
+\subsection{end\_value(bat, forecast\_today, forecast\_tomorrow)}\label{fn:ow_end}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 75--97\\
+What it does & $w'$ of a battery from its forecasts of today and tomorrow: the middle of the values of one MWh more and one MWh less at midnight in its 48-hour plan.\\
+Input & battery, $f^1$, $f^2$\\
+Output & $w'$\\
+Called by & \code{world_a.py}, \code{world_b.py}, timing\\
+In the model & $w'=\tfrac12(w^++w^-)$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{29}{end\_value(bat, forecast\_today, forecast\_tomorrow)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item energy at hour 48 worth 0; 48-hour plan at $(f^1,f^2)$; if it fails, $w'=\bar w$
+\item $s_{24}$ = planned energy at midnight; $\delta = 1\%\ \bar s$
+\item $C(x)$ = cost of tomorrow's 24-hour plan from $x$ MWh
+\item $w^+=(C(s_{24})-C(s_{24}+\delta))/\delta$, $w^-=(C(s_{24}-\delta)-C(s_{24}))/\delta$ (times $\gamma$)
+\item $w'=\mathrm{clip}(\tfrac12(w^++w^-),0,\mathrm{VOLL})$
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=75,caption={end\_value(bat, forecast\_today, forecast\_tomorrow) -- \texttt{m2/owner.py}}]
+def end_value(bat, forecast_today, forecast_tomorrow):
+    """w' of battery bat from its forecasts of today and tomorrow (the mid rule, module docstring, step 2).
+    If the 48-hour plan cannot be solved, w' = the accounting value."""
+    w_fixed = bat["w_account"]
+    bat = dict(bat, w_account=0.0)                                  # energy left at hour 48 is worth nothing
+
+    # 48-hour plan; s24 = planned energy at midnight
+    res, _ = self_schedule(bat, np.concatenate([forecast_today, forecast_tomorrow]), 2 * T, DT)
+    if res.status != 0:
+        return w_fixed
+    s24 = res.x[2 * (2 * T) + T - 1]                                # x = [p (48), g (48), s (48)]: s at hour 24
+    step = 0.01 * bat["soc_max"]
+
+    def cost_tomorrow(x0):
+        """C(x0): cost of tomorrow's plan when today ends with x0 MWh."""
+        r, _ = self_schedule(dict(bat, soc_start=float(np.clip(x0, bat["soc_min"], bat["soc_max"]))), forecast_tomorrow, T, DT)
+        return r.fun
+
+    # value of one more MWh (w+) and of one MWh less (w-) at midnight; w' is their middle
+    c_mid = cost_tomorrow(s24)
+    w_plus = (c_mid - cost_tomorrow(s24 + step)) / step * bat["retention"] if s24 + step <= bat["soc_max"] else 0.0
+    w_minus = (cost_tomorrow(s24 - step) - c_mid) / step * bat["retention"] if s24 - step >= bat["soc_min"] else w_plus
+    return float(np.clip(0.5 * (w_plus + w_minus), 0.0, VOLL))
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{w_fixed} & accounting value (returned if the LP fails) & $\bar w$\\
+\code{s24} & planned energy at midnight & $s_{24}$\\
+\code{step} & one more / less energy & $\delta$\\
+\code{cost_tomorrow(x0)} & cost of tomorrow from $x_0$ & $C(x_0)$\\
+\code{w_plus, w_minus} & value of one MWh more / less & $w^+,\ w^-$\\
+\bottomrule\end{tabularx}
+\subsection{\_polyhedron(bat, prices, p, g, s, T, dt)}\label{fn:ow_poly}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 100--165\\
+What it does & Prop. 5 of the note: the multipliers $(\pi,\nu^\uparrow,\nu^\downarrow)$ that make the plan optimal at the prices.\\
+Input & --\\
+Output & rows and bounds of the polyhedron; hours where the limits bind (\code{upper_binds}, \code{lower_binds})\\
+Called by & \code{_bid}\\
+In the model & $\pi_T=w$, $\pi_t=\gamma(\pi_{t+1}-\nu^\uparrow_{t+1}+\nu^\downarrow_{t+1})$; $u_t\lessgtr\lambda_t$, $c_t\lessgtr\lambda_t$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{30}{\_polyhedron(bat, prices, p, g, s, T, dt)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item \code{upper_binds}, \code{lower_binds}: hours where the upper / lower SOC limit binds (within \code{ON_LIMIT} $=10^{-6}$)
+\item $\pi_T=w$ and the backward recursion of $\pi$
+\item $\nu^\uparrow_t>0$ only where the upper limit binds, $\nu^\downarrow_t>0$ only where the lower one binds
+\item each hour: no / full / partial charge gives $u_t\le$, $\ge$, $=\lambda_t$; likewise $c_t$ for discharge
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=100,caption={\_polyhedron(bat, prices, p, g, s, T, dt) -- \texttt{m2/owner.py}}]
+def _polyhedron(bat, prices, p, g, s, T, dt):
+    """Prop. 5: the multipliers x = [pi (T), nu_up (T), nu_lo (T)] that make the plan (p, g, s) optimal at the prices.
+    Returns the polyhedron as LP data (A_eq, b_eq, A_ub, b_ub, bounds) and the hours where the SOC limits bind."""
+    alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
+    eps, zeta = bat["wear_charge"], bat["wear_discharge"]
+    s_before = np.concatenate([[bat["soc_start"]], s])            # energy at the start of each hour
+    upper_binds = [abs(gamma * s_before[t] + dt * alpha * p[t] - bat["soc_max"]) < ON_LIMIT for t in range(T)]
+    lower_binds = [abs(gamma * s_before[t] - dt * beta * g[t] - bat["soc_min"]) < ON_LIMIT for t in range(T)]
+
+    n = 3 * T
+    i_pi = lambda t: t
+    i_nu_up = lambda t: T + t
+    i_nu_lo = lambda t: 2 * T + t
+    A_eq, b_eq, A_ub, b_ub = [], [], [], []
+
+    # pi_T = w, and pi_t = gamma (pi_t+1 - nu_up_t+1 + nu_lo_t+1): the value of stored energy carried backwards
+    row = np.zeros(n)
+    row[i_pi(T - 1)] = 1
+    A_eq.append(row)
+    b_eq.append(bat["w_account"])
+    for t in range(T - 1):
+        row = np.zeros(n)
+        row[i_pi(t)] = 1
+        row[i_pi(t + 1)] = -gamma
+        row[i_nu_up(t + 1)] = gamma
+        row[i_nu_lo(t + 1)] = -gamma
+        A_eq.append(row)
+        b_eq.append(0.0)
+
+    # nu_up / nu_lo can only be positive in hours where the upper / lower SOC limit binds
+    bounds = ([(None, None)] * T + [(0, None if upper_binds[t] else 0) for t in range(T)]
+              + [(0, None if lower_binds[t] else 0) for t in range(T)])
+
+    # each hour, the plan must be optimal at the price: compare the price to charge u_t and to discharge c_t with it
+    for t in range(T):
+        u_row = np.zeros(n)                                 # u_t = u_row . x - eps
+        u_row[i_pi(t)] = alpha
+        u_row[i_nu_up(t)] = -alpha
+        u_const = -eps
+        c_row = np.zeros(n)                                 # c_t = c_row . x + zeta
+        c_row[i_pi(t)] = beta
+        c_row[i_nu_lo(t)] = beta
+        c_const = zeta
+
+        if p[t] < ON_LIMIT:                                         # no charge:   u <= price
+            A_ub.append(u_row)
+            b_ub.append(prices[t] - u_const)
+        elif p[t] > bat["p_charge_max"] - ON_LIMIT:                 # full charge: u >= price
+            A_ub.append(-u_row)
+            b_ub.append(-(prices[t] - u_const))
+        else:                                                       # partial:     u =  price
+            A_eq.append(u_row)
+            b_eq.append(prices[t] - u_const)
+
+        if g[t] < ON_LIMIT:                                         # no discharge:   c >= price
+            A_ub.append(-c_row)
+            b_ub.append(-(prices[t] - c_const))
+        elif g[t] > bat["p_discharge_max"] - ON_LIMIT:              # full discharge: c <= price
+            A_ub.append(c_row)
+            b_ub.append(prices[t] - c_const)
+        else:                                                       # partial:        c =  price
+            A_eq.append(c_row)
+            b_eq.append(prices[t] - c_const)
+
+    return dict(A_eq=np.array(A_eq), b_eq=b_eq, A_ub=np.array(A_ub) if A_ub else None, b_ub=b_ub or None,
+                bounds=bounds, upper_binds=upper_binds, lower_binds=lower_binds)
+\end{lstlisting}
+\subsection{\_pi\_range(poly, T, tol)}\label{fn:ow_range}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 168--198\\
+What it does & Range $[\underline\pi_t,\bar\pi_t]$ of every $\pi_t$ over the polyhedron ($2T$ LPs). If it is infeasible only by solver tolerance, the rows are widened by $10^{-5}$.\\
+Input & --\\
+Output & --\\
+Called by & \code{_prelimit}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=168,caption={\_pi\_range(poly, T, tol) -- \texttt{m2/owner.py}}]
+def _pi_range(poly, T, tol=1e-5):
+    """Range (lo, hi) of every pi_t over the polyhedron, and the vertices found (two per hour: min, max).
+    If the polyhedron is infeasible only because the plan comes from an LP solved to ~1e-7, the equalities are
+    widened by tol (relative) and the inequalities loosened by the same amount."""
+
+    def min_max(P):
+        ranges, vertices = [], []
+        for t in range(T):
+            for sign in (1, -1):                    # minimise, then maximise pi_t
+                objective = np.zeros(3 * T)
+                objective[t] = sign
+                r = linprog(objective, A_ub=P["A_ub"], b_ub=P["b_ub"], A_eq=P["A_eq"], b_eq=P["b_eq"],
+                            bounds=P["bounds"], method="highs")
+                if r.status != 0:
+                    return None, r.message
+                vertices.append(r.x)
+            ranges.append((vertices[-2][t], vertices[-1][t]))
+        return (ranges, vertices), None
+
+    res, msg = min_max(poly)
+    if res is None:
+        # widen every equality a = b into b - slack <= a <= b + slack, and every inequality by slack
+        A_eq, b_eq = np.asarray(poly["A_eq"]), np.asarray(poly["b_eq"], float)
+        slack = tol * max(1.0, float(np.max(np.abs(poly["b_eq"]))))
+        A_ub, b_ub = [A_eq, -A_eq], [b_eq + slack, -b_eq + slack]
+        if poly["A_ub"] is not None:
+            A_ub.append(np.asarray(poly["A_ub"]))
+            b_ub.append(np.asarray(poly["b_ub"], float) + slack)
+        res, msg2 = min_max(dict(poly, A_eq=None, b_eq=None, A_ub=np.vstack(A_ub), b_ub=np.concatenate(b_ub)))
+        assert res is not None, f"{msg} (also with slack={slack:.1e}: {msg2})"
+    return res
+\end{lstlisting}
+\subsection{\_prelimit(poly, gamma, T)}\label{fn:ow_pre}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 201--221\\
+What it does & The pre-limit vertex of the polyhedron.\\
+Input & --\\
+Output & --\\
+Called by & \code{_bid}\\
+In the model & $\pi_1=\bar\pi_1$, $\pi_t=\mathrm{clip}(\pi_{t-1}/\gamma,\underline\pi_t,\bar\pi_t)$; jumps taken by $\nu^\uparrow$ or $\nu^\downarrow$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=201,caption={\_prelimit(poly, gamma, T) -- \texttt{m2/owner.py}}]
+def _prelimit(poly, gamma, T):
+    """Pre-limit vertex: pi_1 = its maximum, pi_t = clip(pi_{t-1}/gamma, lo_t, hi_t); nu_up, nu_lo then follow."""
+    ranges, vertices = _pi_range(poly, T)
+
+    pi = np.empty(T)
+    pi[0] = ranges[0][1]
+    for t in range(1, T):
+        lo, hi = ranges[t]
+        pi[t] = min(max(pi[t - 1] / gamma, lo), hi)
+
+    # hour 1 takes nu from the vertex where pi_1 is largest; afterwards the jump of pi between two hours is taken
+    # by nu_up (upper limit binds) or nu_lo (lower limit binds)
+    nu_up, nu_lo = np.zeros(T), np.zeros(T)
+    nu_up[0], nu_lo[0] = vertices[1][T], vertices[1][2 * T]
+    for t in range(T - 1):
+        jump = pi[t + 1] - pi[t] / gamma
+        if poly["upper_binds"][t + 1]:
+            nu_up[t + 1] = max(0.0, jump)
+        elif poly["lower_binds"][t + 1]:
+            nu_lo[t + 1] = max(0.0, -jump)
+    return pi, nu_up, nu_lo
+\end{lstlisting}
+\subsection{\_bid(bat, forecast)}\label{fn:ow_bid}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 224--231\\
+What it does & Plan at the forecast, then the bid prices from the pre-limit multipliers.\\
+Input & --\\
+Output & \code{u}, \code{c}, \code{p0}, \code{g0}\\
+Called by & \code{hourly_bids}\\
+In the model & $u_t=\alpha(\pi_t-\nu^\uparrow_t)-\varepsilon$, $c_t=\zeta+\beta(\pi_t+\nu^\downarrow_t)$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=224,caption={\_bid(bat, forecast) -- \texttt{m2/owner.py}}]
+def _bid(bat, forecast):
+    """Plan at the forecast, then the prices to charge (u) and to discharge (c) from the pre-limit multipliers."""
+    res, _ = self_schedule(bat, forecast, T, DT)
+    assert res.status == 0, res.message
+    p, g, s = res.x[:T], res.x[T:2 * T], res.x[2 * T:]
+    pi, nu_up, nu_lo = _prelimit(_polyhedron(bat, forecast, p, g, s, T, DT), bat["retention"], T)
+    return dict(u=bat["eta_charge"] * (pi - nu_up) - bat["wear_charge"],
+                c=bat["wear_discharge"] + bat["inv_eta_discharge"] * (pi + nu_lo), p0=p, g0=g)
+\end{lstlisting}
+\subsection{hourly\_bids(bat, forecast, e, d)}\label{fn:ow_hb}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/owner.py}, lines 234--251\\
+What it does & The bid of battery $e$ on day $d$: one block per hour and direction with the planned quantity, $\delta$ more attractive than its price; retries with a $10^{-3}$ jitter if the multipliers cannot be found.\\
+Input & --\\
+Output & (\code{u, c, p0, g0}), blocks\\
+Called by & \code{world_b.py}, \code{offers.rebuild}, timing\\
+In the model & charge $p^0_t$ at $u_t+\delta$; discharge $g^0_t$ at $c_t-\delta$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=234,caption={hourly\_bids(bat, forecast, e, d) -- \texttt{m2/owner.py}}]
+def hourly_bids(bat, forecast, e, d):
+    """Bid of battery e (index) on day d at its forecast. If the multipliers cannot be found, retry up to 4 times
+    with a 1e-3 EUR/MWh jitter on the forecast (seeded by day, battery and attempt).
+    Returns dict(u, c, p0, g0) and the blocks sent to the market."""
+    for attempt in range(5):
+        jitter = np.random.default_rng([97, d, e, attempt]).uniform(-1e-3, 1e-3, T) if attempt else 0.0
+        try:
+            b = _bid(bat, forecast + jitter)
+            break
+        except AssertionError:
+            pass
+    else:
+        raise RuntimeError(f"bids failed 5 times (day {d}, battery {e})")
+
+    # one block per hour and direction: the planned quantity, DELTA more attractive so that it clears at the plan's price
+    blocks = dict(charge=[[(b["u"][t] + DELTA, b["p0"][t])] for t in range(T)],
+                  discharge=[[(b["c"][t] - DELTA, b["g0"][t])] for t in range(T)])
+    return b, blocks
+\end{lstlisting}
+\section{LEAR forecasts: \code{m2/lear.py}}
+\subsection{\_fit\_hour(X\_train, y\_train, x\_target)}\label{fn:le_fit}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/lear.py}, lines 26--29\\
+What it does & LASSO of one delivery hour, penalty by 5-fold cross-validation over 20 values; prediction at the inputs of the day.\\
+Input & --\\
+Output & --\\
+Called by & \code{Lear._fit_predict}\\
+In the model & $\min\frac1{2n}\sum_j(\tilde p_{j,h}-\beta_{0h}-\beta_h^\top x_j)^2+\alpha_h\|\beta_h\|_1$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=26,caption={\_fit\_hour(X\_train, y\_train, x\_target) -- \texttt{m2/lear.py}}]
+def _fit_hour(X_train, y_train, x_target):
+    """LASSO of one delivery hour (penalty chosen by 5-fold CV); prediction at the inputs of the target day."""
+    model = LassoCV(cv=5, alphas=20, max_iter=3000, random_state=0).fit(X_train, y_train)
+    return float(model.predict(x_target[None, :])[0])
+\end{lstlisting}
+\subsection{Lear: inputs}\label{fn:le_in}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/lear.py}, lines 32--48\\
+What it does & The object keeps demand, renewables and weekday of the simulated days; \code{_inputs_today} and \code{_inputs_tomorrow} build the 129 inputs of a target day.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & $x_d=(\tilde p_{d-1},\tilde p_{d-2},\tilde p_{d-7},\min/\max\tilde p_{d-1},D_d,R_d,\text{weekday}_d)$; tomorrow: $\tilde p_{d-6}$ and day $d+1$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=32,caption={Lear: inputs -- \texttt{m2/lear.py}}]
+class Lear:
+    """Forecasts on a price history P that grows day by day (world A's or world B's own prices)."""
+
+    def __init__(self, demand, renewables, weekday):
+        """demand, renewables: (days x 24) of the simulated period; weekday: (days,) 0 = Monday."""
+        self.demand, self.renewables, self.weekday = demand, renewables, weekday
+
+    def _inputs_today(self, P_scaled, j):
+        """Inputs for target day j."""
+        return np.concatenate([P_scaled[j - 1], P_scaled[j - 2], P_scaled[j - 7], [P_scaled[j - 1].min(), P_scaled[j - 1].max()],
+                               self.demand[j], self.renewables[j], np.eye(7)[self.weekday[j]]])
+
+    def _inputs_tomorrow(self, P_scaled, j):
+        """Inputs for target day j+1, known on day j (the last day of the period repeats itself)."""
+        n = min(j + 1, len(self.demand) - 1)
+        return np.concatenate([P_scaled[j - 1], P_scaled[j - 2], P_scaled[j - 6], [P_scaled[j - 1].min(), P_scaled[j - 1].max()],
+                               self.demand[n], self.renewables[n], np.eye(7)[self.weekday[n]]])
+\end{lstlisting}
+\subsection{Lear.\_fit\_predict(P, d, W, train\_days, inputs\_of, targets)}\label{fn:le_fp}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/lear.py}, lines 50--69\\
+What it does & Fits the 24 hourly models on the training days and predicts day $d$.\\
+Input & --\\
+Output & --\\
+Called by & \code{forecast}, \code{forecast_next}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{37}{Lear.\_fit\_predict(P, d, W, train\_days, inputs\_of, targets)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item median $m$ and MAD of the window; $\tilde p=\mathrm{asinh}((p-m)/\mathrm{MAD})$
+\item inputs of the training days and of day $d$, standardised
+\item one LASSO per hour (\code{_fit_hour})
+\item $\hat\lambda=\mathrm{clip}(m+\mathrm{MAD}\sinh(\hat y),0,\mathrm{VOLL})$
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=50,caption={Lear.\_fit\_predict(P, d, W, train\_days, inputs\_of, targets) -- \texttt{m2/lear.py}}]
+    def _fit_predict(self, P, d, W, train_days, inputs_of, targets):
+        """Fit the 24 hourly models on the training days (inputs_of(day) -> its inputs; targets: the days whose prices
+        are learnt) and predict from the inputs of day d."""
+        # scale with the median and MAD of the training window (plus the 7 days its lags reach), then asinh
+        first = max(7, d - W)
+        window = P[max(0, first - 7):d]
+        median = np.median(window)
+        mad = max(np.median(np.abs(window - median)), 1.0)
+        P_scaled = np.arcsinh((P - median) / mad)
+
+        # inputs of the training days and of day d, standardised with the training days
+        X_train = np.array([inputs_of(P_scaled, j) for j in train_days])
+        x_target = inputs_of(P_scaled, d)
+        scaler = StandardScaler().fit(X_train)
+        X_train = scaler.transform(X_train)
+        x_target = scaler.transform(x_target[None, :])[0]
+
+        # one model per hour, then back to EUR/MWh
+        y = np.array([_fit_hour(X_train, P_scaled[targets, h], x_target) for h in range(T)])
+        return np.clip(np.sinh(y) * mad + median, 0.0, VOLL)
+\end{lstlisting}
+\subsection{Lear.forecast(P, d, W)}\label{fn:le_fc}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/lear.py}, lines 71--76\\
+What it does & Today's prices from the history $P[{:}d]$, window $W$ days; fewer than \code{MIN_TRAIN_DAYS} $=14$ training days: yesterday's prices.\\
+Input & --\\
+Output & --\\
+Called by & \code{world_a.py}, \code{world_b.py}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=71,caption={Lear.forecast(P, d, W) -- \texttt{m2/lear.py}}]
+    def forecast(self, P, d, W):
+        """Today's prices (day d) from the history P[:d], window W days."""
+        train_days = list(range(max(7, d - W), d))
+        if len(train_days) < MIN_TRAIN_DAYS:
+            return P[d - 1].copy()
+        return self._fit_predict(P, d, W, train_days, self._inputs_today, train_days)
+\end{lstlisting}
+\subsection{Lear.forecast\_next(P, d, W)}\label{fn:le_fn}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/lear.py}, lines 78--83\\
+What it does & Tomorrow's prices made on day $d$ (direct model: targets $j+1$ with inputs known on day $j$).\\
+Input & --\\
+Output & --\\
+Called by & \code{world_a.py}, \code{world_b.py}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=78,caption={Lear.forecast\_next(P, d, W) -- \texttt{m2/lear.py}}]
+    def forecast_next(self, P, d, W):
+        """Tomorrow's prices (day d+1), made on day d from P[:d]: trained on the pairs (inputs of j, prices of j+1)."""
+        train_days = list(range(max(7, d - W), d - 1))
+        if len(train_days) < MIN_TRAIN_DAYS:
+            return P[d - 1].copy()
+        return self._fit_predict(P, d, W, train_days, self._inputs_tomorrow, [j + 1 for j in train_days])
+\end{lstlisting}
+\section{The hourly market of one day: \code{m2/hourly_market.py}}
+\subsection{\_clear\_hour(case, t, blocks, voll)}\label{fn:hm_hour}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/hourly_market.py}, lines 19--59\\
+What it does & Merit order of one hour: generator blocks, the batteries' charge bids (demand) and discharge offers (supply), shedding at VOLL.\\
+Input & --\\
+Output & price, blocks, charge and discharge of each battery, shedding\\
+Called by & \code{clear_day}\\
+In the model & $\min\sum_j c_jq_j+\mathrm{VOLL}\,x+\sum_e c_{et}g_e-\sum_e u_{et}p_e$ s.t. balance $[\lambda^B_t]$\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=19,caption={\_clear\_hour(case, t, blocks, voll) -- \texttt{m2/hourly\_market.py}}]
+def _clear_hour(case, t, blocks, voll):
+    """Merit-order clearing of hour t. Variables: generator blocks, then per battery its charge blocks and its
+    discharge blocks, then shedding. Returns (price, generator blocks, charge and discharge of each battery, shedding)."""
+    demand = float(case["D"][0, t])
+    cost, bounds, balance_row = [], [], []
+
+    # generator blocks: supply at their marginal cost
+    for gen in case["generators"]:
+        for block_cost, block_mw in gen["blocks"]:
+            cost.append(block_cost)
+            bounds.append((0, block_mw[t]))
+            balance_row.append(1.0)
+    n_gen = len(cost)
+
+    # batteries: charge bids are demand (negative cost = willingness to pay), discharge offers are supply
+    charge_cols, discharge_cols = [], []          # columns of each battery's charge / discharge blocks
+    for bat_blocks in blocks:
+        first = len(cost)
+        for price, qty in bat_blocks["charge"][t]:
+            cost.append(-price)
+            bounds.append((0, max(qty, 0.0)))
+            balance_row.append(-1.0)
+        charge_cols.append(slice(first, len(cost)))
+
+        first = len(cost)
+        for price, qty in bat_blocks["discharge"][t]:
+            cost.append(price)
+            bounds.append((0, max(qty, 0.0)))
+            balance_row.append(1.0)
+        discharge_cols.append(slice(first, len(cost)))
+
+    # load shedding at VOLL keeps every hour feasible
+    cost.append(voll)
+    bounds.append((0, demand))
+    balance_row.append(1.0)
+
+    # one balance row: supply - charge = demand; its dual is the price
+    res = linprog(cost, A_eq=[balance_row], b_eq=[demand], bounds=bounds, method="highs")
+    assert res.status == 0, res.message
+    return (res.eqlin.marginals[0], np.array(res.x[:n_gen]), [float(sum(res.x[cols])) for cols in charge_cols],
+            [float(sum(res.x[cols])) for cols in discharge_cols], float(res.x[-1]))
+\end{lstlisting}
+\subsection{clear\_day(case, blocks, voll)}\label{fn:hm_day}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/hourly_market.py}, lines 62--78\\
+What it does & Day-ahead result: every hour on its own (no link between hours).\\
+Input & --\\
+Output & --\\
+Called by & \code{evaluate}, timing\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=62,caption={clear\_day(case, blocks, voll) -- \texttt{m2/hourly\_market.py}}]
+def clear_day(case, blocks, voll=VOLL):
+    """Day-ahead result: price lam (T), generator blocks q (blocks x T), charge p and discharge g of every battery,
+    shedding."""
+    n_gen = sum(len(gen["blocks"]) for gen in case["generators"])
+    n_bat = len(blocks)
+    out = dict(lam=np.zeros(T), q=np.zeros((n_gen, T)), p=[np.zeros(T) for _ in range(n_bat)],
+               g=[np.zeros(T) for _ in range(n_bat)], shed=np.zeros(T))
+
+    for t in range(T):
+        lam, q, p, g, shed = _clear_hour(case, t, blocks, voll)
+        out["lam"][t] = lam
+        out["q"][:, t] = q
+        out["shed"][t] = shed
+        for e in range(n_bat):
+            out["p"][e][t] = p[e]
+            out["g"][e][t] = g[e]
+    return out
+\end{lstlisting}
+\subsection{repair(bat, p\_da, g\_da)}\label{fn:hm_rep}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/hourly_market.py}, lines 81--139\\
+What it does & Real time: the SOC-feasible schedule closest (L1) to what the battery sold, and the MWh it cannot deliver.\\
+Input & --\\
+Output & --\\
+Called by & \code{evaluate}\\
+In the model & $\min\sum_t|p_t-p^{DA}_t|+|g_t-g^{DA}_t|$ s.t. SOC rows\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=81,caption={repair(bat, p\_da, g\_da) -- \texttt{m2/hourly\_market.py}}]
+def repair(bat, p_da, g_da):
+    """SOC-feasible (p, g, s) closest to the day-ahead schedule in L1 distance; also the MWh not delivered.
+    x = [p (T), g (T), s (T), p_up, p_down, g_up, g_down (T each)]: the deviations from what was sold."""
+    alpha, beta, gamma = bat["eta_charge"], bat["inv_eta_discharge"], bat["retention"]
+    n = 7 * T
+    cost = np.zeros(n)
+    cost[3 * T:] = 1.0                       # minimise the total deviation
+
+    A_eq, b_eq, A_ub, b_ub = [], [], [], []
+    for t in range(T):
+        # p_t - p_up + p_down = what was sold; the same for g_t
+        row = np.zeros(n)
+        row[t] = 1.0
+        row[3 * T + t] = -1.0
+        row[4 * T + t] = 1.0
+        A_eq.append(row)
+        b_eq.append(p_da[t])
+
+        row = np.zeros(n)
+        row[T + t] = 1.0
+        row[5 * T + t] = -1.0
+        row[6 * T + t] = 1.0
+        A_eq.append(row)
+        b_eq.append(g_da[t])
+
+        # SOC dynamics and the energy limits, as in the owner's plan (owner.self_schedule)
+        row = np.zeros(n)
+        row[2 * T + t] = 1.0
+        row[t] = -DT * alpha
+        row[T + t] = DT * beta
+        if t > 0:
+            row[2 * T + t - 1] = -gamma
+            b_eq.append(0.0)
+        else:
+            b_eq.append(gamma * bat["soc_start"])
+        A_eq.append(row)
+
+        row = np.zeros(n)
+        row[t] = DT * alpha
+        if t > 0:
+            row[2 * T + t - 1] = gamma
+            b_ub.append(bat["soc_max"])
+        else:
+            b_ub.append(bat["soc_max"] - gamma * bat["soc_start"])
+        A_ub.append(row)
+
+        row = np.zeros(n)
+        row[T + t] = DT * beta
+        if t > 0:
+            row[2 * T + t - 1] = -gamma
+            b_ub.append(-bat["soc_min"])
+        else:
+            b_ub.append(-bat["soc_min"] + gamma * bat["soc_start"])
+        A_ub.append(row)
+
+    bounds = [(0, bat["p_charge_max"])] * T + [(0, bat["p_discharge_max"])] * T + [(None, None)] * T + [(0, None)] * (4 * T)
+    res = linprog(cost, A_ub=np.array(A_ub), b_ub=b_ub, A_eq=np.array(A_eq), b_eq=b_eq, bounds=bounds, method="highs")
+    assert res.status == 0, res.message
+    return res.x[:T], res.x[T:2 * T], res.x[2 * T:3 * T], DT * float(np.sum(res.x[3 * T:]))
+\end{lstlisting}
+\subsection{\_redispatch(case, t, q\_da, need, psi, voll)}\label{fn:hm_red}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/hourly_market.py}, lines 142--162\\
+What it does & Generators move from their day-ahead output at their cost $\pm\psi$ to cover what the batteries really do; shortfall shed at VOLL, surplus of battery injection spilled.\\
+Input & --\\
+Output & --\\
+Called by & \code{evaluate}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=142,caption={\_redispatch(case, t, q\_da, need, psi, voll) -- \texttt{m2/hourly\_market.py}}]
+def _redispatch(case, t, q_da, need, psi, voll):
+    """Generators move from their day-ahead blocks q_da to supply `need` MW; returns (q_rt, shed, MW moved, spilled MW)."""
+    spill = 0.0
+    if need < -1e-9:                        # batteries inject more than demand: the surplus is spilled
+        spill, need = -need, 0.0
+    need = max(need, 0.0)
+
+    # variables: up moves (cost + psi), down moves (psi - cost, the fuel saved is returned), shedding (VOLL)
+    block_cost = np.array([c for gen in case["generators"] for c, _ in gen["blocks"]])
+    block_cap = np.array([mw[t] for gen in case["generators"] for _, mw in gen["blocks"]])
+    q_da = np.asarray(q_da)
+    n = len(block_cost)
+    cost = np.concatenate([block_cost + psi, psi - block_cost, [voll]])
+    bounds = [(0, block_cap[j] - q_da[j]) for j in range(n)] + [(0, q_da[j]) for j in range(n)] + [(0, None)]
+
+    # balance: day-ahead generation + up - down + shed = need
+    res = linprog(cost, A_eq=[np.concatenate([np.ones(n), -np.ones(n), [1.0]])], b_eq=[need - float(q_da.sum())],
+                  bounds=bounds, method="highs")
+    assert res.status == 0, res.message
+    up, down = res.x[:n], res.x[n:2 * n]
+    return q_da + up - down, float(res.x[2 * n]), float(np.sum(up) + np.sum(down)), spill
+\end{lstlisting}
+\subsection{evaluate(case, blocks, psi, voll)}\label{fn:hm_eval}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/hourly_market.py}, lines 165--193\\
+What it does & Day ahead, real time and realised welfare of one day (batteries at their true data).\\
+Input & --\\
+Output & \code{da}, \code{p_rt}, \code{g_rt}, \code{s_rt}, \code{shed_rt}, \code{welfare}, \code{spill}, \code{undeliverable}\\
+Called by & \code{world_b.py}\\
+In the model & $SW=-(\text{gen}+\psi\cdot\text{moved}+\mathrm{VOLL}\cdot\text{shed}+\text{wear})+\sum_e\bar w_e s_{eT}$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{44}{evaluate(case, blocks, psi, voll)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item \code{clear_day}; \code{repair} each battery
+\item each hour \code{_redispatch}
+\item welfare components and $SW$
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=165,caption={evaluate(case, blocks, psi, voll) -- \texttt{m2/hourly\_market.py}}]
+def evaluate(case, blocks, psi=PSI, voll=VOLL):
+    """Day-ahead clearing, real time and realised welfare of one day (batteries as in case['ess'], true data)."""
+    batteries = case["ess"]
+    n_bat = len(blocks)
+
+    # day ahead, then each battery repairs its schedule
+    da = clear_day(case, blocks, voll)
+    repaired = [repair(batteries[e], da["p"][e], da["g"][e]) for e in range(n_bat)]
+    p_rt, g_rt, s_rt = [r[0] for r in repaired], [r[1] for r in repaired], [r[2] for r in repaired]
+
+    # each hour, the generators cover what the batteries really do
+    q_rt = np.zeros(da["q"].shape)
+    shed, moved, spill = np.zeros(T), np.zeros(T), 0.0
+    for t in range(T):
+        need = case["D"][0, t] - sum(g_rt[e][t] for e in range(n_bat)) + sum(p_rt[e][t] for e in range(n_bat))
+        q_rt[:, t], shed[t], moved[t], spilled = _redispatch(case, t, da["q"][:, t], need, psi, voll)
+        spill += spilled
+
+    # welfare components (EUR); term = value of the energy left at midnight, at the accounting value
+    block_cost = [c for gen in case["generators"] for c, _ in gen["blocks"]]
+    welfare = dict(gen=DT * float(sum(block_cost[j] * q_rt[j].sum() for j in range(len(block_cost)))),
+                   red=psi * DT * float(moved.sum()), shed=voll * DT * float(shed.sum()),
+                   deg=DT * float(sum(bat["wear_charge"] * p_rt[e].sum() + bat["wear_discharge"] * g_rt[e].sum()
+                                      for e, bat in enumerate(batteries[:n_bat]))),
+                   term=float(sum(bat["w_account"] * s_rt[e][-1] for e, bat in enumerate(batteries[:n_bat]))))
+    welfare["SW"] = -(welfare["gen"] + welfare["red"] + welfare["shed"] + welfare["deg"] - welfare["term"])
+
+    return dict(da=da, p_rt=p_rt, g_rt=g_rt, s_rt=s_rt, shed_rt=shed, welfare=welfare, spill=spill,
+                undeliverable=sum(r[3] for r in repaired))
+\end{lstlisting}
+\subsection{profit(bat, p\_da, g\_da, p\_rt, g\_rt, s\_T, lam, psi)}\label{fn:hm_prof}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/hourly_market.py}, lines 196--202\\
+What it does & Battery profit: day-ahead price $\times$ what it did, minus $\psi\times$ deviation, wear, plus $\bar w\times$ energy kept.\\
+Input & --\\
+Output & --\\
+Called by & \code{world_b.py}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=196,caption={profit(bat, p\_da, g\_da, p\_rt, g\_rt, s\_T, lam, psi) -- \texttt{m2/hourly\_market.py}}]
+def profit(bat, p_da, g_da, p_rt, g_rt, s_T, lam, psi=PSI):
+    """Battery profit of the day: day-ahead price x what it did, minus psi x deviation, wear, plus w x energy kept."""
+    net_rt, net_da = g_rt - p_rt, g_da - p_da
+    pay = DT * float(np.sum(lam * net_rt))
+    penalty = psi * (DT * float(np.sum(np.abs(net_rt - net_da))))
+    wear = DT * float(bat["wear_charge"] * p_rt.sum() + bat["wear_discharge"] * g_rt.sum())
+    return pay - penalty - wear + float(bat["w_account"] * s_T)
+\end{lstlisting}
+\part{Figures, timing and test}
+\section{Offer prices of the figures: \code{figures/common.py}, \code{figures/offers.py}}
+\subsection{common.py}\label{fn:fg_common}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/common.py}, lines 2--41\\
+What it does & Paths (\code{M2_RESULTS}, \code{M2_FIGS}), the day shown in Figs.\ 6 and 11, the grid, run names and loaders.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=2,caption={common.py -- \texttt{figures/common.py}}]
+import os, sys, pickle
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CODE = os.path.dirname(HERE)
+sys.path.insert(0, CODE)                    # so that the scripts can import m2
+
+RES = os.environ.get("M2_RESULTS", os.path.join(CODE, "results"))
+OUT = os.environ.get("M2_FIGS", os.path.join(HERE, "out"))
+os.makedirs(OUT, exist_ok=True)
+
+DAY = 155                                   # 5 March 2025, the day shown in Figures 6 and 11 (index from 1 Oct 2024)
+ES, NS = [48, 192, 384, 800, 1600], [1, 10, 30, 100, 200]
+
+
+def load(name):
+    return pickle.load(open(os.path.join(RES, name), "rb"))
+
+
+def main_run(mode):                         # 800 MWh, 100 batteries, from 1 Oct 2024
+    return f"_w48_main_{mode}"
+
+
+def grid_run(E, N, mode):                   # grid: from 15 Jan 2025 (day 106)
+    return f"_w48_grid_E{E}_N{N}_{mode}"
+
+
+def world_a(run):                           # dict(info, bench=[day dicts])
+    return load(f"dk1_bench{run}.pkl")
+
+
+def world_b(mode, run):                     # dict(H=day lists, TYPES, info, ...)
+    return load(f"dk1_{mode}{run}.pkl")
+
+
+def exists(name):
+    return os.path.exists(os.path.join(RES, name))
+
+
+def save(fig, name, **kw):
+    fig.savefig(os.path.join(OUT, name), **kw)
+\end{lstlisting}
+\subsection{rebuild(mode, run, d0, day, E, N)}\label{fn:fg_rebuild}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/offers.py}, lines 21--45\\
+What it does & Offer prices of one day, rebuilt exactly as \code{world_b.py} built them (stored forecasts, start energy, $w'$, seeds) and checked against the stored quantities.\\
+Input & --\\
+Output & --\\
+Called by & \code{offers}\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=21,caption={rebuild(mode, run, d0, day, E, N) -- \texttt{figures/offers.py}}]
+def rebuild(mode, run, d0, day, E, N):
+    """u, c (N x 24): price to charge / to discharge; p0, g0: offered quantities; F: own forecasts; lam: cleared price."""
+    ESS = all_cases(n_batteries=N, total_mwh=E)[0][d0]["ess"]
+    rB = world_b(mode, run)
+    H, TYPES = rB["H"], rB["TYPES"]
+
+    # the stored state of the day: common forecasts, start energy and w' of every battery
+    k = day - d0
+    fc = H["fc"][k]
+    s0 = np.asarray(H["s0"][k])
+    w = np.asarray(H["w48"][k])
+    out = dict(u=[], c=[], p0=[], g0=[], F=[], fc=fc, lam=np.asarray(H["lam"][k]), types=TYPES)
+
+    # each battery's bid, exactly as world_b.py built it (same seeds)
+    for e in range(N):
+        F = noisy(fc[TYPES[e]] if TYPES[e] in fc else fc[0], [11, k, e], jitter=True)
+        b, _ = hourly_bids(dict(ESS[e], soc_start=float(s0[e]), w_account=float(w[e])), F, e, k)
+        for key, v in [("u", b["u"]), ("c", b["c"]), ("p0", b["p0"]), ("g0", b["g0"]), ("F", F)]:
+            out[key].append(np.asarray(v))
+    for key in ["u", "c", "p0", "g0", "F"]:
+        out[key] = np.array(out[key])
+
+    # the rebuilt quantities must equal the stored ones
+    out["check"] = max(np.abs(out["g0"] - np.asarray(H["G0"][k])).max(), np.abs(out["p0"] - np.asarray(H["P0"][k])).max())
+    return out
+\end{lstlisting}
+\subsection{offers(run)}\label{fn:fg_offers}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/offers.py}, lines 51--64\\
+What it does & Offer prices of 5 March 2025 for a run, rebuilt once and cached in \code{results/offer_prices.pkl}.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=51,caption={offers(run) -- \texttt{figures/offers.py}}]
+def offers(run):
+    """Offer prices of 5 March 2025 for a run (rebuilt once, then cached)."""
+    global _cache
+    if _cache is None:
+        _cache = pickle.load(open(CACHE, "rb")) if os.path.exists(CACHE) else {}
+    if run not in _cache:
+        if "main" in run:
+            _cache[run] = rebuild(run.split("_")[-1], run, 0, DAY, 800, 100)
+        else:
+            E, N = [int(x[1:]) for x in run.split("_")[3:5]]
+            _cache[run] = rebuild(run.split("_")[-1], run, 106, DAY, E, N)
+        assert _cache[run]["check"] < 1e-3, f"{run}: rebuilt quantities differ by {_cache[run]['check']:.1e} MW"
+        pickle.dump(_cache, open(CACHE, "wb"))
+    return _cache[run]
+\end{lstlisting}
+\subsection{\_median\_where, \_style (offers)}\label{fn:fg_med}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/offers.py}, lines 67--74\\
+What it does & Small helpers of the price panels.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=67,caption={\_median\_where, \_style (offers) -- \texttt{figures/offers.py}}]
+def _median_where(X, mask):
+    return np.array([np.median(X[mask[:, t], t]) if mask[:, t].any() else np.nan for t in range(X.shape[1])])
+
+
+def _style(b, ymax):
+    b.set_ylim(-0.04 * ymax, 1.12 * ymax)
+    b.grid(axis="y", color="#e5e5e5", lw=0.6)
+    b.tick_params(axis="y", labelsize=8)
+\end{lstlisting}
+\subsection{owners(b, o, ymax, legend)}\label{fn:fg_own}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/offers.py}, lines 77--91\\
+What it does & Price panel under an owner panel: cleared price, mean forecast and median offer prices.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=77,caption={owners(b, o, ymax, legend) -- \texttt{figures/offers.py}}]
+def owners(b, o, ymax, legend=False):
+    """Price panel under an owner panel: cleared price (wide light band), forecast (dashed), median offer prices (markers)."""
+    h = np.arange(24)
+    b.fill_between(h, 0, o["lam"], step="mid", color=C_LAM, alpha=0.10, lw=0, zorder=1)
+    b.step(h, o["lam"], where="mid", color=C_LAM, lw=3.2, alpha=0.45, label="price that cleared", zorder=2)
+    b.plot(h, o["F"].mean(0), "--", color=C_FC, lw=1.5, label="forecast (mean of the batteries)", zorder=3)
+
+    # median offer prices, over the batteries that offer something in that hour
+    ask = _median_where(o["c"], o["g0"] > 1e-3)
+    bid = _median_where(o["u"], o["p0"] > 1e-3)
+    b.plot(h, ask, "^", color=C_ASK, ms=8, mec="white", mew=0.9, label="offer price to discharge (median)", zorder=10, clip_on=False)
+    b.plot(h, bid, "v", color=C_BID, ms=8, mec="white", mew=0.9, label="bid price to charge (median)", zorder=10, clip_on=False)
+    _style(b, ymax)
+    if legend:
+        b.legend(frameon=True, framealpha=0.9, edgecolor="none", fontsize=8.5, loc=legend if isinstance(legend, str) else "lower left")
+\end{lstlisting}
+\subsection{iso(b, lam\_star, ymax, legend)}\label{fn:fg_iso}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/offers.py}, lines 94--99\\
+What it does & Price panel under the ISO panel: optimal price.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=94,caption={iso(b, lam\_star, ymax, legend) -- \texttt{figures/offers.py}}]
+def iso(b, lam_star, ymax, legend=False):
+    """Price panel under the ISO panel: optimal price."""
+    b.step(np.arange(24), lam_star, where="mid", color=C_STAR, lw=2.0, label="optimal price lambda* (ISO)", path_effects=HALO)
+    _style(b, ymax)
+    if legend:
+        b.legend(frameon=True, framealpha=0.9, edgecolor="none", fontsize=8.5, loc=legend if isinstance(legend, str) else "lower left")
+\end{lstlisting}
+\subsection{system(b, day, legend, K)}\label{fn:fg_sys}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{figures/offers.py}, lines 105--133\\
+What it does & Demand, renewables and the thermal capacity coloured by marginal cost, for one day.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=105,caption={system(b, day, legend, K) -- \texttt{figures/offers.py}}]
+def system(b, day, legend="upper left", K=THERMAL_CAPACITY_MW):
+    """Demand, renewables and the thermal capacity stacked on top, coloured by marginal cost. Returns (colour map, handles)."""
+    global _days
+    if _days is None:
+        _days = load_daily_profiles()[0]
+    D, R = np.asarray(_days[day][1]), np.asarray(_days[day][2])
+    h = np.arange(24)
+    cmap = plt.cm.YlOrBr
+    grad = np.linspace(COST_FIRST_MW, COST_LAST_MW, 100)[:, None]
+    top = max(D.max(), (R + K).max())
+
+    # each hour: renewables, the thermal capacity on top (colour = cost), and any shortfall hatched
+    for t in h:
+        b.bar(t, R[t], 1.0, color=C_REN, lw=0)
+        b.imshow(grad, extent=[t - 0.5, t + 0.5, R[t], R[t] + K], origin="lower", cmap=cmap, norm=NORM, aspect="auto", zorder=1)
+        if D[t] > R[t] + K:
+            b.bar(t, D[t] - R[t] - K, 1.0, bottom=R[t] + K, facecolor="none", edgecolor="#c0392b", hatch="///", lw=0)
+    b.step(h, D, where="mid", color=C_D, lw=2, zorder=3)
+
+    b.set_xlim(-0.5, 23.5)
+    b.set_ylim(0, top * 1.3)
+    b.set_xticks(range(0, 24, 4))
+    b.grid(axis="y", color="#e5e5e5", lw=0.6)
+    b.tick_params(axis="y", labelsize=8)
+    handles = [Line2D([], [], color=C_D, lw=2, label="demand"), Patch(color=C_REN, label="renewables available"),
+               Patch(color=cmap(NORM(50)), label=f"thermal capacity ({K:.0f} MW, {COST_FIRST_MW:.0f}-{COST_LAST_MW:.0f} EUR/MWh)")]
+    if legend:
+        b.legend(handles=handles, frameon=False, fontsize=8, loc=legend, ncol=3)
+    return plt.cm.ScalarMappable(norm=NORM, cmap=cmap), handles
+\end{lstlisting}
+\section{Computation times: \code{timing/}}
+\subsection{time\_clearing (script)}\label{fn:tm_clear}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{timing/time_clearing.py}, lines 17--93\\
+What it does & Solver time of the SOC LP, of the 24 hourly LPs and of the owners' steps, for $N=1\dots200$ (rebuilt from the grid runs; the hourly prices must equal the stored ones).\\
+Input & --\\
+Output & \code{results/clearing_times.pkl}\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=17,caption={time\_clearing (script) -- \texttt{timing/time\_clearing.py}}]
+LOG = []
+
+
+def timed(*a, **k):                     # linprog that records solver time and problem size
+    t0 = time.perf_counter()
+    r = so.linprog(*a, **k)
+    dt = time.perf_counter() - t0
+    nrow = lambda A: 0 if A is None else (A.shape[0] if hasattr(A, "shape") else len(A))
+    LOG.append((dt, len(a[0] if a else k["c"]), nrow(k.get("A_eq")) + nrow(k.get("A_ub"))))
+    return r
+
+
+# both markets now call the timed linprog
+soc_design.linprog = timed
+hourly_market.linprog = timed
+
+load = lambda f: pickle.load(open(os.path.join(RES, f), "rb"))
+out, DAYS = {}, list(range(162, 212, 5))
+
+for N in [1, 10, 30, 100, 200]:
+    E = 800
+    run = f"_w48_grid_E{E}_N{N}_lear1"
+    cases, _ = all_cases(n_batteries=N, total_mwh=E)
+    A = load(f"dk1_bench{run}.pkl")["bench"]
+    rB = load(f"dk1_lear1{run}.pkl")
+    H, TY = rB["H"], rB["TYPES"]
+    res = dict(A=[], B=[], plan=[], bid=[])
+
+    for d in DAYS:
+        k = d - 106
+
+        # ---- world A: the ISO's LP, with the stored start energy and end values
+        case = copy.deepcopy(cases[d])
+        for S, s0, w in zip(case["ess"], A[d]["s0"], A[d]["w48"]):
+            S["soc_start"] = float(s0)
+            S["w_account"] = float(w)
+        c = soc_design.with_shedding(case)
+        LOG.clear()
+        t0 = time.perf_counter()
+        soc_design.solve(c)
+        tw = time.perf_counter() - t0
+        res["A"].append(dict(t=LOG[0][0], var=LOG[0][1], con=LOG[0][2], wall=tw))
+
+        # ---- owners: 48-hour plan + w', then the bids (with the stored w')
+        fc = H["fc"][k]
+        s0 = np.asarray(H["s0"][k])
+        w = np.asarray(H["w48"][k])
+        tp = tb = 0.0
+        blocks = []
+        for e in range(N):
+            F = noisy(fc[TY[e]] if TY[e] in fc else fc[0], [11, k, e], jitter=True)
+            S = dict(cases[d]["ess"][e], soc_start=float(s0[e]))
+            t0 = time.perf_counter()
+            end_value(S, F, F)
+            tp += time.perf_counter() - t0
+            t0 = time.perf_counter()
+            _, bl = hourly_bids(dict(S, w_account=float(w[e])), F, e, k)
+            tb += time.perf_counter() - t0
+            blocks.append(bl)
+        res["plan"].append(tp / N)
+        res["bid"].append(tb / N)
+
+        # ---- world B: 24 hourly clearings; the prices must equal the stored ones
+        LOG.clear()
+        t0 = time.perf_counter()
+        da = hourly_market.clear_day(cases[d], blocks, VOLL)
+        tw = time.perf_counter() - t0
+        res["B"].append(dict(t=sum(x[0] for x in LOG), var=max(x[1] for x in LOG), con=max(x[2] for x in LOG), wall=tw,
+                             lam_err=float(np.abs(da["lam"] - np.asarray(H["lam"][k])).max())))
+
+    out[N] = res
+    med = lambda L, key: np.median([x[key] for x in L])
+    print(N, "world A: %.3f s (%d variables, %d constraints) | world B: %.3f s (24 LPs, up to %d variables) | owner: plan %.3f s, bids %.3f s"
+          " | price check %.1e" % (med(res["A"], "t"), res["A"][0]["var"], res["A"][0]["con"], med(res["B"], "t"), res["B"][0]["var"],
+                                   np.median(res["plan"]), np.median(res["bid"]), max(x["lam_err"] for x in res["B"])), flush=True)
+
+pickle.dump(out, open(os.path.join(RES, "clearing_times.pkl"), "wb"))
+\end{lstlisting}
+\subsection{time\_lear (script)}\label{fn:tm_lear}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{timing/time_lear.py}, lines 10--27\\
+What it does & Time of one LEAR forecast of today and of tomorrow ($W=84$).\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=10,caption={time\_lear (script) -- \texttt{timing/time\_lear.py}}]
+cases, info = all_cases()
+L = Lear(np.array([c["D"][0] for c in cases]), np.array([c["generators"][0]["blocks"][0][1] for c in cases]),
+         np.array(list(pd.to_datetime(info["dates"]).dayofweek)))
+
+# price history of the main LEAR run (world B)
+P = np.array(pickle.load(open(os.path.join(RES, "dk1_lear1_w48_main_lear1.pkl"), "rb"))["H"]["lam"])
+out = dict(today=[], next=[])
+
+for d in (150, 170, 190):
+    t0 = time.perf_counter()
+    L.forecast(P, d, 84)
+    out["today"].append(time.perf_counter() - t0)
+
+    t0 = time.perf_counter()
+    L.forecast_next(P, d, 84)
+    out["next"].append(time.perf_counter() - t0)
+
+print({k: np.round(v, 1) for k, v in out.items()})
+\end{lstlisting}
+\section{Reproduction test: \code{tests/test_reproduce.py}}
+\subsection{run(tmp, suf, mode, args, days, stored)}\label{fn:ts_run}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{tests/test_reproduce.py}, lines 26--33\\
+What it does & Reruns the first days of one run into a temporary folder (perfect: copies the stored world A).\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=26,caption={run(tmp, suf, mode, args, days, stored) -- \texttt{tests/test\_reproduce.py}}]
+def run(tmp, suf, mode, args, days, stored):
+    """Rerun the first `days` days of one run into the folder tmp."""
+    cmd = lambda s: [sys.executable, os.path.join(HERE, s), mode, "--run-name", suf, "--out", tmp, "--n-days", str(days)] + args
+    if mode == "perfect":                       # perfect owners use the world A of the lear1 owners (stored)
+        shutil.copyfile(os.path.join(stored, f"dk1_bench{suf}.pkl"), os.path.join(tmp, f"dk1_bench{suf}.pkl"))
+    else:
+        subprocess.run(cmd("world_a.py"), check=True, cwd=HERE, stdout=subprocess.DEVNULL)
+    subprocess.run(cmd("world_b.py"), check=True, cwd=HERE, stdout=subprocess.DEVNULL)
+\end{lstlisting}
+\subsection{diff(x, y)}\label{fn:ts_diff}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{tests/test_reproduce.py}, lines 36--40\\
+What it does & Largest absolute difference between two numbers, arrays or dicts of them.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=36,caption={diff(x, y) -- \texttt{tests/test\_reproduce.py}}]
+def diff(x, y):
+    """Largest absolute difference between two numbers, arrays or dicts of them."""
+    if isinstance(x, dict):
+        return max([diff(x[k], y[k]) for k in x] + [0.0])
+    return float(np.max(np.abs(np.asarray(x, float) - np.asarray(y, float)))) if np.size(x) else 0.0
+\end{lstlisting}
+\subsection{compare(tmp, suf, mode, days, stored, d0)}\label{fn:ts_cmp}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{tests/test_reproduce.py}, lines 43--55\\
+What it does & Largest difference in world A (all fields) and in world B (by field) over the days rerun.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=43,caption={compare(tmp, suf, mode, days, stored, d0) -- \texttt{tests/test\_reproduce.py}}]
+def compare(tmp, suf, mode, days, stored, d0):
+    """Largest difference in world A (all fields) and in world B (by field), over the days rerun."""
+    A1 = pickle.load(open(os.path.join(tmp, f"dk1_bench{suf}.pkl"), "rb"))["bench"]
+    A0 = pickle.load(open(os.path.join(stored, f"dk1_bench{suf}.pkl"), "rb"))["bench"]
+    dA = max(diff({k: A1[d][k] for k in ("lam", "SW", "V", "SWno", "p", "g", "s", "shed", "lam0", "s0", "w48")},
+                  {k: A0[d][k] for k in ("lam", "SW", "V", "SWno", "p", "g", "s", "shed", "lam0", "s0", "w48")})
+             for d in range(d0, d0 + days - 1))
+
+    H1 = pickle.load(open(os.path.join(tmp, f"dk1_{mode}{suf}.pkl"), "rb"))["H"]
+    H0 = pickle.load(open(os.path.join(stored, f"dk1_{mode}{suf}.pkl"), "rb"))["H"]
+    dB = {k: max(diff(H1[k][d], H0[k][d]) for d in range(days - 1)) for k in H1 if k != "w48"}
+    dB["w48"] = max(diff(H1["w48"][d], H0["w48"][d]) for d in range(days - 1))
+    return dA, dB
+\end{lstlisting}
+\subsection{\_\_main\_\_ (test)}\label{fn:ts_main}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{tests/test_reproduce.py}, lines 58--76\\
+What it does & Reruns 2 grid runs (and with \code{--main} the persistence and lear3 main runs) and reports identical / within $10^{-6}$ / differences.\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=58,caption={\_\_main\_\_ (test) -- \texttt{tests/test\_reproduce.py}}]
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stored", required=True)
+    ap.add_argument("--days", type=int, default=25)
+    ap.add_argument("--main", action="store_true")
+    a = ap.parse_args()
+
+    ok = True
+    for suf, mode, args in CASES + (MAIN if a.main else []):
+        with tempfile.TemporaryDirectory() as tmp:
+            run(tmp, suf, mode, args, a.days, a.stored)
+            dA, dB = compare(tmp, suf, mode, a.days, a.stored, int(args[1]))
+        worst = max([dA] + list(dB.values()))
+        print(f"{suf:32s} world A max diff {dA:.1e} | world B max diff {max(dB.values()):.1e}",
+              "identical" if worst == 0 else ("OK (within %.0e)" % TOL if worst <= TOL else dB), flush=True)
+        ok &= worst <= TOL
+
+    print("REPRODUCED" if ok else "DIFFERENCES FOUND")
+    sys.exit(0 if ok else 1)
+\end{lstlisting}
+\end{document}
