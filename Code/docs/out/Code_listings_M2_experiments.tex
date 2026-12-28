@@ -105,6 +105,8 @@ Click a name to jump to its listing.\par
 \hyperref[fn:hm_red]{\_redispatch(case, t, q\_da, need, psi, voll)} & \code{m2/hourly_market.py} & 142--162 & \pageref{fn:hm_red}\\
 \hyperref[fn:hm_eval]{evaluate(case, blocks, psi, voll)} & \code{m2/hourly_market.py} & 165--193 & \pageref{fn:hm_eval}\\
 \hyperref[fn:hm_prof]{profit(bat, p\_da, g\_da, p\_rt, g\_rt, s\_T, lam, psi)} & \code{m2/hourly_market.py} & 196--202 & \pageref{fn:hm_prof}\\
+\hyperref[fn:go_build]{build(D, R, block\_mw, block\_cost, batteries, dt, voll)} & \code{m2/global_opt.py} & 31--90 & \pageref{fn:go_build}\\
+\hyperref[fn:go_solve]{solve(D, R, block\_mw, block\_cost, batteries, dt, voll, method)} & \code{m2/global_opt.py} & 93--125 & \pageref{fn:go_solve}\\
 \hyperref[fn:fg_common]{common.py} & \code{figures/common.py} & 2--41 & \pageref{fn:fg_common}\\
 \hyperref[fn:fg_rebuild]{rebuild(mode, run, d0, day, E, N)} & \code{figures/offers.py} & 21--45 & \pageref{fn:fg_rebuild}\\
 \hyperref[fn:fg_offers]{offers(run)} & \code{figures/offers.py} & 51--64 & \pageref{fn:fg_offers}\\
@@ -118,6 +120,7 @@ Click a name to jump to its listing.\par
 \hyperref[fn:ts_diff]{diff(x, y)} & \code{tests/test_reproduce.py} & 36--40 & \pageref{fn:ts_diff}\\
 \hyperref[fn:ts_cmp]{compare(tmp, suf, mode, days, stored, d0)} & \code{tests/test_reproduce.py} & 43--55 & \pageref{fn:ts_cmp}\\
 \hyperref[fn:ts_main]{\_\_main\_\_ (test)} & \code{tests/test_reproduce.py} & 58--76 & \pageref{fn:ts_main}\\
+\hyperref[fn:ts_glob]{check\_global\_opt (script)} & \code{tests/check_global_opt.py} & 18--37 & \pageref{fn:ts_glob}\\
 \bottomrule\end{longtable}
 \section{Glossary: model symbols and code names}
 Battery $e$ is a dict \code{S} (the list of all batteries is \code{ess} or \code{ESS}); its keys are given
@@ -1824,6 +1827,144 @@ def profit(bat, p_da, g_da, p_rt, g_rt, s_T, lam, psi=PSI):
     wear = DT * float(bat["wear_charge"] * p_rt.sum() + bat["wear_discharge"] * g_rt.sum())
     return pay - penalty - wear + float(bat["w_account"] * s_T)
 \end{lstlisting}
+\section{The global optimum over the whole period: \code{m2/global_opt.py}}
+\subsection{build(D, R, block\_mw, block\_cost, batteries, dt, voll)}\label{fn:go_build}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/global_opt.py}, lines 31--90\\
+What it does & LP data of the global optimum over the $H$ hours of the period, built with numpy (no row-by-row builder). Batteries start empty; no end value; no bus angle or ramps.\\
+Input & --\\
+Output & \code{cost}, \code{A_eq}, \code{b_eq}, \code{A_ub}, \code{b_ub}, \code{bounds}, column functions \code{col_q}, \code{col_p}, \code{col_g}, \code{col_s}\\
+Called by & \code{solve}\\
+In the model & $\min \sum_t\Delta t[\sum_j c_j q_{jt} + \sum_e(\varepsilon_e p_{et}+\zeta_e g_{et})]$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{46}{build(D, R, block\_mw, block\_cost, batteries, dt, voll)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item columns: $x=[q\ (\text{blocks}\times H),\ p,\ g,\ s\ (N\times H\text{ each})]$; \code{Q} = number of block columns
+\item costs and bounds by blocks of $H$ columns at once
+\item equalities: $H$ balance rows $[\lambda_t]$, then $N\times H$ dynamics rows $[\pi_{et}]$
+\item inequalities: upper and lower energy limit within the hour
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=31,caption={build(D, R, block\_mw, block\_cost, batteries, dt, voll) -- \texttt{m2/global\_opt.py}}]
+def build(D, R, block_mw, block_cost, batteries, dt=1.0, voll=VOLL):
+    """LP data of the global optimum. D, R: demand and renewables over the H hours (MW).
+    Variables, in this order: q (blocks x H: renewables, thermal blocks, shedding), p, g, s (batteries x H each)."""
+    D, R = np.asarray(D, float), np.asarray(R, float)
+    H, N = len(D), len(batteries)
+    n_blocks = 2 + len(block_mw)                         # renewables, thermal blocks, shedding
+    Q = n_blocks * H
+    col_q = lambda j: j * H + np.arange(H)               # columns of block j over the H hours
+    col_p = lambda e: Q + e * H + np.arange(H)
+    col_g = lambda e: Q + N * H + e * H + np.arange(H)
+    col_s = lambda e: Q + 2 * N * H + e * H + np.arange(H)
+    n = Q + 3 * N * H
+
+    # ---- costs and bounds
+    cost = np.zeros(n)
+    lb, ub = np.zeros(n), np.full(n, np.inf)
+    ub[col_q(0)] = R                                                     # renewables: free, what is available
+    for j, (mw, c) in enumerate(zip(block_mw, block_cost)):              # thermal blocks
+        cost[col_q(1 + j)] = dt * c
+        ub[col_q(1 + j)] = mw
+    cost[col_q(n_blocks - 1)] = dt * voll                                # shedding: twice the peak demand
+    ub[col_q(n_blocks - 1)] = max(D.max(), 1.0) * 2.0
+    alpha = np.array([b["eta_charge"] for b in batteries])
+    beta = np.array([b["inv_eta_discharge"] for b in batteries])
+    gamma = np.array([b["retention"] for b in batteries])
+    for e, b in enumerate(batteries):
+        cost[col_p(e)] = dt * b["wear_charge"]
+        cost[col_g(e)] = dt * b["wear_discharge"]
+        ub[col_p(e)] = b["p_charge_max"]
+        ub[col_g(e)] = b["p_discharge_max"]
+        lb[col_s(e)], ub[col_s(e)] = -np.inf, np.inf                     # energy: limits are rows, as in the day LP
+
+    # ---- equality rows: H balance rows, then the SOC dynamics of every battery (N x H rows)
+    rows, cols, vals = [], [], []
+    hours = np.arange(H)
+    for j in range(n_blocks):                                            # balance: + every generator block
+        rows.append(hours); cols.append(col_q(j)); vals.append(np.ones(H))
+    for e in range(N):                                                   # balance: + discharge - charge
+        rows += [hours, hours]; cols += [col_g(e), col_p(e)]; vals += [np.ones(H), -np.ones(H)]
+    for e in range(N):                                                   # dynamics
+        r = H + e * H + hours
+        rows += [r, r, r, r[1:]]
+        cols += [col_s(e), col_p(e), col_g(e), col_s(e)[:-1]]
+        vals += [np.ones(H), np.full(H, -dt * alpha[e]), np.full(H, dt * beta[e]), np.full(H - 1, -gamma[e])]
+    A_eq = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(H + N * H, n))
+    b_eq = np.concatenate([D, np.zeros(N * H)])                          # start empty: no start term
+
+    # ---- inequality rows: upper then lower energy limit within the hour, every battery and hour
+    rows, cols, vals, b_ub = [], [], [], []
+    for e, b in enumerate(batteries):
+        r = 2 * e * H + hours                                            # upper: gamma s_t-1 + dt alpha p_t <= smax
+        rows += [r, r[1:]]; cols += [col_p(e), col_s(e)[:-1]]; vals += [np.full(H, dt * alpha[e]), np.full(H - 1, gamma[e])]
+        b_ub.append(np.full(H, b["soc_max"]))
+        r = 2 * e * H + H + hours                                        # lower: -gamma s_t-1 + dt beta g_t <= -smin
+        rows += [r, r[1:]]; cols += [col_g(e), col_s(e)[:-1]]; vals += [np.full(H, dt * beta[e]), np.full(H - 1, -gamma[e])]
+        b_ub.append(np.full(H, -b["soc_min"]))
+    A_ub = (sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(2 * N * H, n))
+            if N else None)
+    return dict(cost=cost, A_eq=A_eq, b_eq=b_eq, A_ub=A_ub, b_ub=np.concatenate(b_ub) if N else None, bounds=np.c_[lb, ub],
+                H=H, N=N, n_blocks=n_blocks, col_q=col_q, col_p=col_p, col_g=col_g, col_s=col_s, dt=dt)
+\end{lstlisting}
+\par\medskip\textbf{Key variables}\par\nopagebreak
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Xp{3.3cm}@{}}\toprule
+Name & Meaning & Symbol\\\midrule
+\code{H, N} & hours of the period, batteries & --\\
+\code{n_blocks} & renewables + thermal blocks + shedding & --\\
+\code{Q} & number of generation-block columns & $n_{\text{blocks}}\cdot H$\\
+\code{col_q(j), col_p(e), ...} & the $H$ columns of a variable & --\\
+\bottomrule\end{tabularx}
+\subsection{solve(D, R, block\_mw, block\_cost, batteries, dt, voll, method)}\label{fn:go_solve}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{m2/global_opt.py}, lines 93--125\\
+What it does & Solves the global optimum (dual simplex: about four times faster than interior point here) and the same LP without storage; prepares the start energy and end value of every single day.\\
+Input & --\\
+Output & \code{lam}, \code{pi}, \code{p}, \code{g}, \code{s}, \code{cost_by_hour}, \code{SW}, \code{SWno}, \code{V}, \code{soc_start}, \code{w_end}\\
+Called by & \code{tests/check_global_opt.py}; the AE track\\
+In the model & $\lambda_t$, $\pi_{et}$; $s_{e,0}^{(d)}=s_{e,24d-1}$, $w'^{(d)}_e=\pi_{e,24d+23}$\\
+\end{tabularx}\end{infobox}
+\begin{stepbox}{47}{solve(D, R, block\_mw, block\_cost, batteries, dt, voll, method)}
+\begin{enumerate}[label=\arabic*,leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item \code{linprog(method='highs-ds')}
+\item $\lambda$ = duals of the balance rows; $\pi$ = minus the duals of the dynamics rows
+\item $SW^{\text{no}}$ from the LP without batteries; $V = SW - SW^{\text{no}}$
+\item per day: \code{soc_start} (energy at the end of the previous day), \code{w_end} ($\pi$ at midnight)
+\end{enumerate}\end{stepbox}
+\begin{lstlisting}[firstnumber=93,caption={solve(D, R, block\_mw, block\_cost, batteries, dt, voll, method) -- \texttt{m2/global\_opt.py}}]
+def solve(D, R, block_mw, block_cost, batteries, dt=1.0, voll=VOLL, method="highs-ds"):
+    """Solve the global optimum. Returns dict(lam (H), pi, p, g, s (batteries x H), shed (H), cost, cost_by_hour, SW, SWno, V,
+    soc_start, w_end (days x batteries), seconds, size)."""
+    lp = build(D, R, block_mw, block_cost, batteries, dt, voll)
+    H, N = lp["H"], lp["N"]
+    t0 = time.time()
+    res = linprog(lp["cost"], A_ub=lp["A_ub"], b_ub=lp["b_ub"], A_eq=lp["A_eq"], b_eq=lp["b_eq"],   # dual simplex: ~4x faster than interior point here
+                  bounds=lp["bounds"], method=method)
+    seconds = time.time() - t0
+    assert res.status == 0, res.message
+
+    # prices and values of stored energy: duals of the balance rows and of the dynamics rows
+    lam = res.eqlin.marginals[:H] / dt
+    pi = -res.eqlin.marginals[H:].reshape(N, H)                          # +1 MWh in storage lowers the cost by pi
+    get = lambda col: np.array([res.x[col(e)] for e in range(N)])
+    p, g, s = get(lp["col_p"]), get(lp["col_g"]), get(lp["col_s"])
+    shed = res.x[lp["col_q"](lp["n_blocks"] - 1)]
+    cost_by_hour = sum(lp["cost"][lp["col_q"](j)] * res.x[lp["col_q"](j)] for j in range(lp["n_blocks"]))
+    cost_by_hour = cost_by_hour + sum(lp["cost"][lp["col_p"](e)] * p[e] + lp["cost"][lp["col_g"](e)] * g[e] for e in range(N))
+
+    # welfare without storage: the same LP with no battery (hours are then independent)
+    no = build(D, R, block_mw, block_cost, [], dt, voll)
+    res0 = linprog(no["cost"], A_eq=no["A_eq"], b_eq=no["b_eq"], bounds=no["bounds"], method=method)
+    assert res0.status == 0, res0.message
+
+    # start energy and end value of every single day (AE track)
+    n_days = H // 24
+    soc_start = np.zeros((n_days, N))
+    soc_start[1:] = s[:, 23:H - 1:24].T[:n_days - 1]
+    w_end = pi[:, 23::24].T[:n_days]
+    return dict(lam=lam, pi=pi, p=p, g=g, s=s, shed=shed, cost=res.fun, cost_by_hour=cost_by_hour, SW=-res.fun, SWno=-res0.fun,
+                V=res0.fun - res.fun, soc_start=soc_start, w_end=w_end, seconds=seconds,
+                size=dict(variables=len(lp["cost"]), equalities=lp["A_eq"].shape[0], inequalities=lp["A_ub"].shape[0]))
+\end{lstlisting}
 \part{Figures, timing and test}
 \section{Offer prices of the figures: \code{figures/common.py}, \code{figures/offers.py}}
 \subsection{common.py}\label{fn:fg_common}
@@ -2247,5 +2388,37 @@ if __name__ == "__main__":
 
     print("REPRODUCED" if ok else "DIFFERENCES FOUND")
     sys.exit(0 if ok else 1)
+\end{lstlisting}
+\section{Check of the global optimum: \code{tests/check_global_opt.py}}
+\subsection{check\_global\_opt (script)}\label{fn:ts_glob}
+\begin{infobox}\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.6cm}X@{}}
+File & \code{tests/check_global_opt.py}, lines 18--37\\
+What it does & Global optimum on the first days, then every day alone with the global start energy and $w'=\pi$: each day's optimal value must equal the global solution evaluated in that day's problem. Prices are compared, quantities are not (with $w'=\pi$ the end energy is not unique).\\
+Input & --\\
+Output & --\\
+Called by & --\\
+In the model & --\\
+\end{tabularx}\end{infobox}
+\begin{lstlisting}[firstnumber=18,caption={check\_global\_opt (script) -- \texttt{tests/check\_global\_opt.py}}]
+n_days = int(sys.argv[1]) if len(sys.argv) > 1 else 5
+cases, info = system.all_cases(n_batteries=100, total_mwh=800.0)
+cases = cases[:n_days]
+D = np.concatenate([c["D"][0] for c in cases])
+R = np.concatenate([c["generators"][0]["blocks"][0][1] for c in cases])
+G = global_opt.solve(D, R, info["block_mw"], info["block_cost"], cases[0]["ess"])
+print(f"global: {G['size']['variables']} variables, {G['seconds']:.1f} s, V = {G['V']:.0f} EUR")
+
+for d, case in enumerate(cases):
+    day = soc_design.with_shedding(dict(case, ess=[dict(b, soc_start=float(s0), w_account=float(w))
+                                                   for b, s0, w in zip(case["ess"], G["soc_start"][d], G["w_end"][d])]))
+    res, _ = soc_design.solve(day)
+    h = slice(24 * d, 24 * d + 24)
+    global_in_day = G["cost_by_hour"][h].sum() - float(G["w_end"][d] @ G["s"][:, h][:, -1])
+    gap = res.fun - global_in_day
+    dlam = np.abs(soc_design.prices(res, case) - G["lam"][h]).max()
+    print(f"day {d:2d}: day optimum {res.fun:12.4f}, global in the day's problem {global_in_day:12.4f}, gap {gap:9.1e}, "
+          f"max |price difference| {dlam:.3f}")
+    assert abs(gap) <= 1e-6 * max(1.0, abs(global_in_day)), f"day {d}: the global solution is not optimal for the day"
+print("ok: the global solution is optimal for every single day")
 \end{lstlisting}
 \end{document}

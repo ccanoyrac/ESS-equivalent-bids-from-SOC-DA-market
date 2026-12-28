@@ -316,6 +316,26 @@ add(id="hm_prof", title="profit(bat, p\\_da, g\\_da, p\\_rt, g\\_rt, s\\_T, lam,
     what=r"Battery profit: day-ahead price $\times$ what it did, minus $\psi\times$ deviation, wear, plus $\bar w\times$ energy kept.",
     called=r"\code{world_b.py}")
 
+add(id="go_build", title="build(D, R, block\\_mw, block\\_cost, batteries, dt, voll)", target=("f", "m2/global_opt.py", "build"),
+    what="LP data of the global optimum over the $H$ hours of the period, built with numpy (no row-by-row builder). Batteries start empty; no end value; no bus angle or ramps.",
+    out=r"\code{cost}, \code{A_eq}, \code{b_eq}, \code{A_ub}, \code{b_ub}, \code{bounds}, column functions \code{col_q}, \code{col_p}, \code{col_g}, \code{col_s}", called=r"\code{solve}",
+    model=r"$\min \sum_t\Delta t[\sum_j c_j q_{jt} + \sum_e(\varepsilon_e p_{et}+\zeta_e g_{et})]$",
+    steps=[r"columns: $x=[q\ (\text{blocks}\times H),\ p,\ g,\ s\ (N\times H\text{ each})]$; \code{Q} = number of block columns",
+           r"costs and bounds by blocks of $H$ columns at once",
+           r"equalities: $H$ balance rows $[\lambda_t]$, then $N\times H$ dynamics rows $[\pi_{et}]$",
+           r"inequalities: upper and lower energy limit within the hour"],
+    vars=[("H, N", "hours of the period, batteries", "--"), ("n_blocks", "renewables + thermal blocks + shedding", "--"),
+          ("Q", "number of generation-block columns", r"$n_{\text{blocks}}\cdot H$"), ("col_q(j), col_p(e), ...", "the $H$ columns of a variable", "--")])
+add(id="go_solve", title="solve(D, R, block\\_mw, block\\_cost, batteries, dt, voll, method)", target=("f", "m2/global_opt.py", "solve"),
+    what="Solves the global optimum (dual simplex: about four times faster than interior point here) and the same LP without storage; prepares the start energy and end value of every single day.",
+    out=r"\code{lam}, \code{pi}, \code{p}, \code{g}, \code{s}, \code{cost_by_hour}, \code{SW}, \code{SWno}, \code{V}, \code{soc_start}, \code{w_end}",
+    called=r"\code{tests/check_global_opt.py}; the AE track", model=r"$\lambda_t$, $\pi_{et}$; $s_{e,0}^{(d)}=s_{e,24d-1}$, $w'^{(d)}_e=\pi_{e,24d+23}$",
+    steps=[r"\code{linprog(method='highs-ds')}", r"$\lambda$ = duals of the balance rows; $\pi$ = minus the duals of the dynamics rows",
+           r"$SW^{\text{no}}$ from the LP without batteries; $V = SW - SW^{\text{no}}$",
+           r"per day: \code{soc_start} (energy at the end of the previous day), \code{w_end} ($\pi$ at midnight)"])
+add(id="ts_glob", title="check\\_global\\_opt (script)", target=("b", "tests/check_global_opt.py", r"^n_days = ", None),
+    what="Global optimum on the first days, then every day alone with the global start energy and $w'=\\pi$: each day's optimal value must equal the global solution evaluated in that day's problem. Prices are compared, quantities are not (with $w'=\\pi$ the end energy is not unique).")
+
 # ============================================================ Part III: figures, timing and test
 add(id="fg_common", title="common.py", target=("b", "figures/common.py", r"^import os", None),
     what=r"Paths (\code{M2_RESULTS}, \code{M2_FIGS}), the day shown in Figs.\ 6 and 11, the grid, run names and loaders.")
@@ -360,9 +380,11 @@ PARTS = [
         (r"The ISO's SOC programme of one day: \code{m2/soc_design.py}", ["sd_lp", "sd_solve", "sd_prices", "sd_shed", "sd_nostor", "sd_clear"]),
         (r"The battery owner: \code{m2/owner.py}", ["ow_self", "ow_end", "ow_poly", "ow_range", "ow_pre", "ow_bid", "ow_hb"]),
         (r"LEAR forecasts: \code{m2/lear.py}", ["le_fit", "le_in", "le_fp", "le_fc", "le_fn"]),
-        (r"The hourly market of one day: \code{m2/hourly_market.py}", ["hm_hour", "hm_day", "hm_rep", "hm_red", "hm_eval", "hm_prof"])]),
+        (r"The hourly market of one day: \code{m2/hourly_market.py}", ["hm_hour", "hm_day", "hm_rep", "hm_red", "hm_eval", "hm_prof"]),
+        (r"The global optimum over the whole period: \code{m2/global_opt.py}", ["go_build", "go_solve"])]),
     ("Figures, timing and test", [
         (r"Offer prices of the figures: \code{figures/common.py}, \code{figures/offers.py}", ["fg_common", "fg_rebuild", "fg_offers", "fg_med", "fg_own", "fg_iso", "fg_sys"]),
         (r"Computation times: \code{timing/}", ["tm_clear", "tm_lear"]),
-        (r"Reproduction test: \code{tests/test_reproduce.py}", ["ts_run", "ts_diff", "ts_cmp", "ts_main"])]),
+        (r"Reproduction test: \code{tests/test_reproduce.py}", ["ts_run", "ts_diff", "ts_cmp", "ts_main"]),
+        (r"Check of the global optimum: \code{tests/check_global_opt.py}", ["ts_glob"])]),
 ]

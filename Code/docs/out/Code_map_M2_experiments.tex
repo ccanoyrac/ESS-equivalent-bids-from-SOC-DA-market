@@ -77,6 +77,7 @@ Code/
     owner.py              each battery: 48-hour plan, end value w', hourly bids
     lear.py               LEAR forecasts (today, and directly tomorrow)
     hourly_market.py      world B: hourly clearing, real-time repair and redispatch, welfare, profit
+    global_opt.py         global optimum: one LP over the whole period; start energy and pi at midnight of every day
     experiment.py         command-line options, the system of one run, owner types, forecast error
   world_a.py              one run of world A -> results/dk1_bench<suf>.pkl
   world_b.py              one run of world B -> results/dk1_<type><suf>.pkl
@@ -300,6 +301,7 @@ $\min\sum_jc_jq_j+\mathrm{VOLL}\,x+\sum_ec_{et}g_e-\sum_eu_{et}p_e$ s.t.\ $\sum_
 \code{timing/time_clearing.py} & Section 7.5 & solver times of both markets and of the owners' steps, $N=1\dots200$\\
 \code{timing/time_lear.py} & Section 7.5 & time of one LEAR forecast\\
 \code{tests/test_reproduce.py} & -- & reruns 25 days of 4 runs and compares every stored number\\
+\code{tests/check_global_opt.py} & -- & global optimum on the first days; every single day with the global start energy and $w'=\pi$ must be optimal at the global solution\\
 \bottomrule\end{tabularx}
 
 \section{Changes of the code review}
