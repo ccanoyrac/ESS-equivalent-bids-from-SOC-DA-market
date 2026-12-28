@@ -336,6 +336,18 @@ add(id="go_solve", title="solve(D, R, block\\_mw, block\\_cost, batteries, dt, v
 add(id="ts_glob", title="check\\_global\\_opt (script)", target=("b", "tests/check_global_opt.py", r"^n_days = ", None),
     what="Global optimum on the first days, then every day alone with the global start energy and $w'=\\pi$: each day's optimal value must equal the global solution evaluated in that day's problem. Prices are compared, quantities are not (with $w'=\\pi$ the end energy is not unique).")
 
+add(id="ae0", title="ae0\\_day(G, d)", target=("f", "m2/ae.py", "ae0_day"),
+    what="AE0: the global optimum cut to day $d$ (not solved again), with the AE welfare of the day and the welfare without storage.",
+    called=r"\code{ae.py}", model=r"$SW_d=-\text{cost}_d+\sum_e w^{\text{end}}_{e,d}s_{e,\text{end}}-\sum_e w^{\text{start}}_{e,d}s_{e,\text{start}}$")
+add(id="aeb", title="world\\_b\\_day(case, G, d, forecasts)", target=("f", "m2/ae.py", "world_b_day"),
+    what="World B on day $d$ alone: global start energy, $w'=\\pi$ at midnight, bids from each battery's forecast, hourly market and real time; welfare with the same measure as AE0.",
+    called=r"\code{ae.py}", steps=[r"batteries: \code{soc_start} and \code{w_account} $=\pi$ of the global optimum",
+           r"\code{hourly_bids} for every battery; \code{evaluate}", r"$SW$ minus the value of the inherited energy at $w^{\text{start}}$"])
+add(id="ae_script", title="ae.py (script)", target=("b", "ae.py", r"^GLOBAL = ", None),
+    what="AE track of one configuration: reads its global optimum, solves every day of world B on its own (in parallel), and stores AE0 and world B per day. Mode ae2: perfect prices $\\lambda^\\star\\times(1\\pm2\\%)$.")
+add(id="go_script", title="global\\_optimum.py (script)", target=("b", "global_optimum.py", r"^cases, info = ", None),
+    what="Global optimum of one configuration (same options as the runs); saves \\code{dk1_global<run_name>.pkl} with the configuration, for \\code{ae.py}.")
+
 # ============================================================ Part III: figures, timing and test
 add(id="fg_common", title="common.py", target=("b", "figures/common.py", r"^import os", None),
     what=r"Paths (\code{M2_RESULTS}, \code{M2_FIGS}), the day shown in Figs.\ 6 and 11, the grid, run names and loaders.")
@@ -374,14 +386,16 @@ PARTS = [
         (r"Launcher: \code{run_all.py}", ["ra_set", "ra_jobs", "ra_fin", "ra_run", "ra_sum", "ra_main"]),
         (r"Options of a run: \code{m2/experiment.py}", ["ex_args", "ex_exp", "ex_noisy"]),
         (r"World A, the loop over the days: \code{world_a.py} (calls \code{soc_design.clear_day})", ["wa_setup", "wa_loop", "wa_save"]),
-        (r"World B, the loop over the days: \code{world_b.py} (calls \code{owner} and \code{hourly_market})", ["wb_setup", "wb_loop1", "wb_loop2"])]),
+        (r"World B, the loop over the days: \code{world_b.py} (calls \code{owner} and \code{hourly_market})", ["wb_setup", "wb_loop1", "wb_loop2"]),
+        (r"Global optimum and AE track: \code{global_optimum.py}, \code{ae.py}", ["go_script", "ae_script"])]),
     (r"The library \code{Code/m2}", [
         (r"Constants and the test system: \code{m2/__init__.py}, \code{m2/system.py}", ["m2_const", "sy_set", "sy_load", "sy_fleet", "sy_case", "sy_all"]),
         (r"The ISO's SOC programme of one day: \code{m2/soc_design.py}", ["sd_lp", "sd_solve", "sd_prices", "sd_shed", "sd_nostor", "sd_clear"]),
         (r"The battery owner: \code{m2/owner.py}", ["ow_self", "ow_end", "ow_poly", "ow_range", "ow_pre", "ow_bid", "ow_hb"]),
         (r"LEAR forecasts: \code{m2/lear.py}", ["le_fit", "le_in", "le_fp", "le_fc", "le_fn"]),
         (r"The hourly market of one day: \code{m2/hourly_market.py}", ["hm_hour", "hm_day", "hm_rep", "hm_red", "hm_eval", "hm_prof"]),
-        (r"The global optimum over the whole period: \code{m2/global_opt.py}", ["go_build", "go_solve"])]),
+        (r"The global optimum over the whole period: \code{m2/global_opt.py}", ["go_build", "go_solve"]),
+        (r"The AE track, single days: \code{m2/ae.py}", ["ae0", "aeb"])]),
     ("Figures, timing and test", [
         (r"Offer prices of the figures: \code{figures/common.py}, \code{figures/offers.py}", ["fg_common", "fg_rebuild", "fg_offers", "fg_med", "fg_own", "fg_iso", "fg_sys"]),
         (r"Computation times: \code{timing/}", ["tm_clear", "tm_lear"]),

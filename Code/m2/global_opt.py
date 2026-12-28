@@ -18,6 +18,10 @@ The matrices are built with numpy (no row-by-row builder): with 100 batteries ov
 From the solution, for the single days of the AE track (day d = hours 24d .. 24d+23):
     soc_start[d, e] = s_e at hour 24d - 1 (0 on the first day)
     w_end[d, e]     = pi_e at hour 24d + 23: the value of one more MWh stored at midnight
+    w_start[d, e]   = w_end[d-1, e] (0 on the first day): the value of the energy the day inherits
+The welfare of a single day counts the energy kept at w_end and the energy inherited at w_start,
+    SW_d = -cost_d + sum_e w_end[d,e] s_e,end - sum_e w_start[d,e] s_e,start,
+so that the days add up to the global welfare (the batteries start empty and pi = 0 at the end).
 """
 import time
 
@@ -91,8 +95,8 @@ def build(D, R, block_mw, block_cost, batteries, dt=1.0, voll=VOLL):
 
 
 def solve(D, R, block_mw, block_cost, batteries, dt=1.0, voll=VOLL, method="highs-ds"):
-    """Solve the global optimum. Returns dict(lam (H), pi, p, g, s (batteries x H), shed (H), cost, cost_by_hour, SW, SWno, V,
-    soc_start, w_end (days x batteries), seconds, size)."""
+    """Solve the global optimum. Returns dict(lam (H), pi, p, g, s (batteries x H), shed (H), cost, cost_by_hour,
+    cost_no_by_hour (without storage), SW, SWno, V, soc_start, w_start, w_end (days x batteries), seconds, size)."""
     lp = build(D, R, block_mw, block_cost, batteries, dt, voll)
     H, N = lp["H"], lp["N"]
     t0 = time.time()
@@ -114,12 +118,15 @@ def solve(D, R, block_mw, block_cost, batteries, dt=1.0, voll=VOLL, method="high
     no = build(D, R, block_mw, block_cost, [], dt, voll)
     res0 = linprog(no["cost"], A_eq=no["A_eq"], b_eq=no["b_eq"], bounds=no["bounds"], method=method)
     assert res0.status == 0, res0.message
+    cost_no_by_hour = sum(no["cost"][no["col_q"](j)] * res0.x[no["col_q"](j)] for j in range(no["n_blocks"]))
 
     # start energy and end value of every single day (AE track)
     n_days = H // 24
     soc_start = np.zeros((n_days, N))
     soc_start[1:] = s[:, 23:H - 1:24].T[:n_days - 1]
     w_end = pi[:, 23::24].T[:n_days]
-    return dict(lam=lam, pi=pi, p=p, g=g, s=s, shed=shed, cost=res.fun, cost_by_hour=cost_by_hour, SW=-res.fun, SWno=-res0.fun,
-                V=res0.fun - res.fun, soc_start=soc_start, w_end=w_end, seconds=seconds,
+    w_start = np.zeros((n_days, N))                      # value of the inherited energy: pi at the previous midnight
+    w_start[1:] = w_end[:-1]
+    return dict(lam=lam, pi=pi, p=p, g=g, s=s, shed=shed, cost=res.fun, cost_by_hour=cost_by_hour, cost_no_by_hour=cost_no_by_hour, SW=-res.fun, SWno=-res0.fun,
+                V=res0.fun - res.fun, soc_start=soc_start, w_start=w_start, w_end=w_end, seconds=seconds,
                 size=dict(variables=len(lp["cost"]), equalities=lp["A_eq"].shape[0], inequalities=lp["A_ub"].shape[0]))

@@ -54,10 +54,13 @@ Code/
     lear.py               LEAR forecasts (today, and directly tomorrow)
     hourly_market.py      world B: hourly clearing, real-time repair and redispatch, welfare, profit
     global_opt.py         global optimum: one LP over the whole period; start energy and pi at midnight of every day
+    ae.py                 AE track: AE0 (global optimum cut to a day) and world B on a single day
     experiment.py         command-line options, the system of one run, owner types, forecast error
   world_a.py              one run of world A -> results/dk1_bench<suf>.pkl
   world_b.py              one run of world B -> results/dk1_<type><suf>.pkl
   run_all.py              all runs in parallel + summary table (results/summary_w48.csv)
+  global_optimum.py       global optimum of one configuration -> results/dk1_global<suf>.pkl
+  ae.py                   AE track (ae2: perfect prices) on single days -> results/dk1_<mode><suf>.pkl
   figures/                common.py, offers.py, fig_*.py (one per group of report figures), make_all.py
   timing/                 time_clearing.py, time_lear.py   (Section 7.5 of the report)
   tests/test_reproduce.py
