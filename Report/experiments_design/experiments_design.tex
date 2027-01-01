@@ -1,0 +1,129 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{lscape}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\src}[1]{\textsf{\small #1}}
+\title{Experiment design: AE and LR tracks\\\large what we run, where each choice comes from, and what each part shows}
+\author{Carlos Canoyra}
+\date{January 2027}
+
+\begin{document}
+\maketitle
+
+\section{Question and set-up}
+World A is Baldick's design: the ISO clears the market with the state of charge (SOC) of every battery and an end value $w'$. World B is today's hourly day-ahead market: each battery owner forecasts prices, plans its day and submits hourly bids. The thesis measures the welfare loss of world B against world A,
+\[
+  \Delta SW_d = SW^{A}_d - SW^{B}_d, \qquad \text{reported as a share of the value of storage } V_A = SW^{A} - SW^{\text{no storage}},
+\]
+and splits it into its sources: the bid format itself, errors in the price forecasts, and a realistic forecaster.
+
+\paragraph{Two tracks.}
+\emph{AE} (artificial errors) runs independent days, each starting from the SOC and end value of the global optimum, so the price error is the only thing that changes. \emph{LR} (LEAR) chains the days as a real market would, with a real forecaster.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/expdiag.pdf}
+  \caption{Reduced view: the experiments and what each comparison isolates.}
+\end{figure}
+
+\begin{landscape}
+\begin{center}
+  \includegraphics[width=\linewidth]{figures/optimisation_loop.pdf}
+  \captionof{figure}{Full view: the loop from the ISO's problem to the battery problem and the tests with perfect prices, artificial errors and LEAR.}
+\end{center}
+\end{landscape}
+
+\section{Experiments}
+\begin{center}
+  \includegraphics[width=\linewidth]{figures/exptab.pdf}
+  \captionof{table}{The runs. $\lambda^\star$: price of world A; $\lambda^B$: price cleared in world B.}
+\end{center}
+
+\paragraph{Configurations.}
+Main: 100 batteries, 800\,MWh, 2\,h, 1 Oct 2024 -- 30 Apr 2025 (212 days). Grid $5\times5$: total storage $E\in\{48,192,384,800,1600\}$\,MWh $\times$ number of batteries $N\in\{1,10,30,100,200\}$, 15 Jan -- 30 Apr 2025. Batteries start empty. The last day of each period is dropped: the global optimum ends with $\pi=0$, which distorts that day.
+
+\paragraph{AE3 settings} (main configuration, all days, one draw per day; grid: MAE 4 only).
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Block & MAE (EUR/MWh) & RMSE (EUR/MWh) & Common / own share \\
+\midrule
+Size of the error & 2, 4, 8 & $1.25\times$MAE (normal) & 0.5 / 0.5 \\
+Who errs together & 4 & 5 (normal) & 1 / 0 and 0 / 1 \\
+Shape of the error & 4 & 8 & 0.5 / 0.5, 1 / 0, 0 / 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Eight runs, about 2\,h 25\,min. Realised MAE, RMSE and bias are recorded per day (the clip at zero price lowers them on surplus days).
+
+\section{Where each modelling choice comes from}
+\src{L}: literature; \src{M}: Nord Pool market rules; \src{D}: data; \src{A}: our assumption; \src{T}: follows from the theory of the model.
+
+\noindent\begin{minipage}{\linewidth}\begin{center}\small
+\captionof{table}{Modelling choices and their source.}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{4.6cm} c Y@{}}
+\toprule
+Choice & Value & Source & Note \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{System and market}}\\
+Test system & extended Baldick system & \src{A} & same shares of thermal, renewables and demand as Baldick's example, more units and batteries \\
+Profiles & DK1 demand, wind, solar & \src{D} & scaled to mean demand 200\,MW \\
+Thermal supply & 210\,MW, linear 35--65 EUR/MWh & \src{A} & sized so that the optimum sheds no load for $E\ge192$\,MWh \\
+Market & hourly, uniform price, hourly orders & \src{M} & Nord Pool day-ahead (SDAC) as reference \\
+Price cap & VOLL $=1000$ EUR/MWh & \src{A} & model value \\
+Real-time repair & premium $\psi=10$ EUR/MWh & \src{A} & cost of re-dispatching infeasible plans \\
+Batteries & 2\,h; $\alpha\in[0.86,0.94]$, $\beta\in[1.00,1.06]$, wear 0.5--5 EUR/MWh & \src{A} & heterogeneous, fixed seed \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Bids and benchmark}}\\
+Equivalent bids & $u=\alpha(\pi-\bar\nu)-\varepsilon$, $c=\zeta+\beta(\pi+\underline\nu)$ & \src{T} & from the KKT conditions of the owner's problem \\
+Tie-breaking & $\pm2\%$ uniform per battery & \src{A}, \src{L} & breaks ties of identical owners; perturbed price forecasts as in \cite{dunbar2014}; herding of identical storage agents in \cite{schimeczek2026} \\
+Benchmark & global optimum, perfect foresight & \src{T} & upper bound of welfare; gives $s^0_d$ and $w'_d=\pi$ \\
+AE0 & global optimum cut to day $d$ & \src{T} & checked: optimal for the day's LP (gap $\le 2\cdot10^{-10}$ EUR); quantities not unique \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Forecasts}}\\
+Forecaster (LR) & LEAR & \src{L} & open benchmark method \cite{lago2021} \\
+Calibration window & 84 days (main), 56 (grid) & \src{L} & windows of the benchmark \cite{lago2021}; short for our data length \\
+Level of the error & MAE 2, 4, 8 EUR/MWh & \src{L} & $=5, 10, 20\%$ of $\bar\lambda^*=40$; benchmark sMAPE 5\% (Nord Pool) to 12--15\% (continental) \cite{lago2021} \\
+Shape of the error & RMSE/MAE $=2$ (RMSE 8) & \src{L} & benchmark RMSE/MAE 1.7--3.0, median $\approx2$; normal errors give 1.25 \cite{lago2021} \\
+How the shape is made & 10\% of hours with a larger error & \src{A} & the benchmark gives no distribution \\
+Persistence & AR(1), $\rho=0.8$ & \src{A} & forecast errors last several hours \\
+Common / own share & 0.5 / 0.5 & \src{A} & extremes 1/0 and 0/1 tested \\
+Draws & one per day & \src{A} & 211 independent days average the randomness \\
+\bottomrule
+\end{tabularx}
+\end{center}\end{minipage}
+
+\section{What each part shows}
+\noindent\begin{minipage}{\linewidth}\begin{center}\small
+\captionof{table}{Questions, comparisons and status.}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.1cm} l Y Y@{}}
+\toprule
+Question & Comparison & What we want to show & Status \\
+\midrule
+Q1. Loss of the bid format alone, and why & AE2 vs AE0 & World B loses welfare even with perfect prices; the loss comes from hours where storage sets the price (ties hourly bids cannot coordinate) & done (main): 10\% of $V_A$; 20 days carry 55\% \\
+Q2. Loss added by price errors & AE3 vs AE2 & How the loss grows with the size of the error (MAE), with common vs own errors (herding), and with rare large errors (RMSE) & code ready; 8 runs pending \\
+Q3. Dependence on the fleet & Q1, Q2 on the grid & How the losses change with the number of batteries and their size & pending \\
+Q4. Loss in practice & LR2 vs LR0; LR4 vs LR2 & Bid format with forecast $w'$; then the extra loss when owners forecast from their own market's prices & pending (final settings) \\
+\bottomrule
+\end{tabularx}
+\end{center}\end{minipage}
+
+\paragraph{Reading the results.} AE explains where the loss comes from; LR gives its realistic size. Q1 is the floor of the loss of world B; Q2 and Q4 add on top of it.
+
+\begin{thebibliography}{9}
+\bibitem{lago2021} J.~Lago, G.~Marcjasz, B.~De Schutter, R.~Weron. Forecasting day-ahead electricity prices: a review of state-of-the-art algorithms, best practices and an open-access benchmark. \emph{Applied Energy} 293 (2021) 116983. \href{https://doi.org/10.1016/j.apenergy.2021.116983}{doi:10.1016/j.apenergy.2021.116983}
+\bibitem{dunbar2014} A.~Dunbar, I.M.~Viola, G.P.~Harrison, F.~Tagliaferri. The impact of electricity price forecast accuracy on the optimality of storage revenue. \emph{3rd Renewable Power Generation Conference (RPG 2014)}, 8.17. \href{https://doi.org/10.1049/cp.2014.0902}{doi:10.1049/cp.2014.0902}
+\bibitem{schimeczek2026} C.~Schimeczek, F.~Nitsch, J.~Kochems, K.~Nienhaus. Avoiding avalanches: effective dispatch planning for competing storage units in day-ahead electricity market simulations. \emph{Journal of Energy Storage} 148 (2026) 120054. \href{https://doi.org/10.1016/j.est.2025.120054}{doi:10.1016/j.est.2025.120054}
+\end{thebibliography}
+\end{document}

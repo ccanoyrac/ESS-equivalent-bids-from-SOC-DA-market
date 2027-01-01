@@ -29,7 +29,7 @@ $P_{\mathrm{SOC}}:\ \max\ \sum_t \hat\lambda_t(g_t-p_t)-\varepsilon p_t-\zeta g_
 {\boldmath$\hat\lambda=\lambda^\star$}, hourly market, two versions:\\ \textbf{AE2} for step 3: \textbf{single days}, {\boldmath$w'$} \textbf{fixed}\\ \textbf{LR2} for step 4: \textbf{chained days}, bids at {\boldmath$\lambda^\star_d$},\\ \hspace*{1.1em}{\boldmath$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$}, LEAR on {\boldmath$\lambda^\star_{<d}$} (as LR0)\\[3pt]
 {\small\textcolor{dtublue}{\textbf{gap}} to the ISO: what the \textbf{bidding format} costs, with no forecast error for today}};
 \node[box=cardB, anchor=north] (art) at ($(x1 |- r2)+(0,-1.5)$) {\textcolor{navy}{\textbf{\Large Test with artificial errors}}\\[3pt]
-{\boldmath$\hat\lambda_e=\lambda^\star+\eta+\eta_e$}, chosen MAE and RMSE, \textbf{single days}\\ {\boldmath$w'$} \textbf{fixed}\\[3pt]
+{\boldmath$\hat\lambda_e=\lambda^\star+\eta+\eta_e$}, MAE 2, 4, 8 and RMSE 8, \textbf{single days}\\ start SOC and {\boldmath$w'=\pi$} from the global optimum\\[3pt]
 {\small\textcolor{dtublue}{\textbf{gap}} to perfect prices \textbf{AE2}: what an error of \textbf{known size and shape} costs}};
 \node[box=cardB, anchor=north west] (lear) at ($(art.east |- r2)+(1.5,0)$) {\textcolor{navy}{\textbf{\Large Test with LEAR}}\\[3pt]
 {\boldmath$\hat\lambda^{\mathrm{LEAR}}_d=\mathrm{LEAR}\big(\lambda^B_{d-1},\lambda^B_{d-2},\dots\big)$}\\ past prices of its own world\\ whole period, \textbf{chained days}\\ {\boldmath$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$}\\[3pt]

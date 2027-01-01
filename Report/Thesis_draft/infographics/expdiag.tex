@@ -14,9 +14,9 @@
 \def\gap{4.3}
 % lane a
 \node[ex=white, draw=grey, line width=0.8pt] (no) at (0,0) {\textbf{No storage}\\[2pt]{\normalsize $SW^{\text{no}}$\\{\small used in AE and LR}}};
-\node[ex=cardA, right=\gap cm of no] (A0) {{\small\bfseries\color{dtu}AE0}\\\textbf{\color{dtu}World A}\\[2pt]{\normalsize ISO with SOC\\$w'$ fixed}};
+\node[ex=cardA, right=\gap cm of no] (A0) {{\small\bfseries\color{dtu}AE0}\\\textbf{\color{dtu}World A}\\[2pt]{\normalsize global optimum\\cut to day $d$, $w'=\pi$}};
 \node[ex=cardA, right=\gap cm of A0] (A2) {{\small\bfseries\color{dtu}AE2}\\\textbf{\color{dtu}Perfect prices}\\[2pt]{\normalsize hourly bids, $\hat\lambda=\lambda^\star$\\$w'$ fixed}};
-\node[ex=cardA, right=\gap cm of A2] (A3) {{\small\bfseries\color{dtu}AE3}\\\textbf{\color{dtu}Artificial errors}\\[2pt]{\normalsize $\hat\lambda_e=\lambda^\star+\eta+\eta_e$\\$w'$ fixed}};
+\node[ex=cardA, right=\gap cm of A2] (A3) {{\small\bfseries\color{dtu}AE3}\\\textbf{\color{dtu}Artificial errors}\\[2pt]{\normalsize $\hat\lambda_e=\lambda^\star+\eta+\eta_e$\\MAE 2, 4, 8; RMSE 8}};
 % lane b
 \node[ex=white, draw=grey, line width=0.8pt, below=2.9cm of no] (go) {\textbf{Global optimum}\\[2pt]{\normalsize one LP, whole period\\$SW^\star$}};
 \node[ex=cardA, right=\gap cm of go] (B0) {{\small\bfseries\color{dtu}LR0}\\\textbf{\color{dtu}World A}\\[2pt]{\normalsize ISO with SOC, day by day}};
@@ -48,10 +48,10 @@
 \node[draw=ink, dashed, line width=1.4pt, rounded corners=10pt, fit=(A2)(A3)(B2)(B4)(wB2)(wB4)(wA2t), inner xsep=5pt, inner ysep=8pt] (wb) {};
 \end{scope}
 \node[anchor=north west, font=\sffamily\bfseries, text=ink, fill=lane, inner sep=2pt] at ($(wb.north west)+(0.3,-0.12)$) {World B \;{\mdseries hourly market, the batteries bid}};
-\node[anchor=north west, font=\sffamily\bfseries, text=dtu] at ($(la.north west)+(0.25,-0.1)$) {AE \; Artificial errors \quad {\mdseries\color{grey} single days, $w'$ fixed}};
+\node[anchor=north west, font=\sffamily\bfseries, text=dtu] at ($(la.north west)+(0.25,-0.1)$) {AE \; Artificial errors \quad {\mdseries\color{grey} single days; start SOC and $w'=\pi$ from the global optimum}};
 \node[anchor=north west, font=\sffamily\bfseries, text=dtu] at ($(lb.north west)+(0.25,-0.1)$) {LR \; LEAR \quad {\mdseries\color{grey} chained days, $w'$ from LEAR}};
 % battery problem k+1
-\node[fill=orange!12, rounded corners=8pt, anchor=north west, minimum width=0pt, inner sep=9pt, align=left] (k1) at ($(lb.south west)+(0,-0.45)$) {\textbf{\color{orng}5 \; Battery problem $k{+}1$} \qquad {\color{plus}\textbf{+} a more realistic bid} \qquad $\rightarrow$ repeat AE2, AE3, LR2 and LR4, and compare with version $k$};
+\node[fill=orange!12, rounded corners=8pt, anchor=north west, minimum width=0pt, inner sep=9pt, align=left] (k1) at ($(lb.south west)+(0,-0.45)$) {\textbf{\color{orng}5 \; Battery problem $k{+}1$ (optional)} \qquad {\color{plus}\textbf{+} a more realistic bid} \qquad $\rightarrow$ repeat AE2, AE3, LR2 and LR4, and compare with version $k$};
 \draw[-{Stealth[length=3mm]}, line width=1.6pt, orng] (la.east) -- ++(0.7,0) |- (k1.east);
 \draw[line width=1.6pt, orng] (lb.east) -- ++(0.7,0);
 \node[anchor=north west, font=\sffamily\normalsize, text=ink] at ($(k1.south west)+(0.1,-0.25)$) {{\color{plus}\textbf{+} what we add} \qquad {\color{minus}$\boldsymbol{-}$ what we remove} \qquad \textbf{\color{dtu}bold}: what the comparison isolates \qquad {\color{grey}every arrow is a comparison}};

@@ -1,0 +1,59 @@
+\documentclass[border=8pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{sfmath}\usepackage{amsmath}\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+\definecolor{dtu}{HTML}{2F3EEA}\definecolor{ink}{HTML}{1A1A2E}\definecolor{grey}{HTML}{5A5A6E}
+\definecolor{cardA}{HTML}{EEF0FD}\definecolor{cardB}{HTML}{E9F5EE}\definecolor{orng}{HTML}{E87722}
+\definecolor{plus}{HTML}{1F8A4C}\definecolor{minus}{HTML}{D1495B}\definecolor{lane}{HTML}{F6F6F9}
+\begin{document}\color{ink}\hyphenpenalty=10000
+\begin{tikzpicture}[font=\sffamily\large,
+ ex/.style={draw=none, rounded corners=6pt, fill=#1, minimum height=2.5cm, text width=3.9cm, align=center, inner sep=6pt},
+ arr/.style={-{Stealth[length=3.2mm,width=2.8mm]}, line width=1.6pt, dtu},
+ lab/.style={font=\sffamily, align=center, text width=3.8cm},
+ pl/.style={text=plus, font=\sffamily\bfseries\small}, mi/.style={text=minus, font=\sffamily\bfseries\small}]
+\def\gap{4.3}
+% lane a
+\node[ex=white, draw=grey, line width=0.8pt] (no) at (0,0) {\textbf{No storage}\\[2pt]{\normalsize $SW^{\text{no}}$\\{\small used in AE and LR}}};
+\node[ex=cardA, right=\gap cm of no] (A0) {{\small\bfseries\color{dtu}AE0}\\\textbf{\color{dtu}World A}\\[2pt]{\normalsize global optimum\\cut to day $d$, $w'=\pi$}};
+\node[ex=cardA, right=\gap cm of A0] (A2) {{\small\bfseries\color{dtu}AE2}\\\textbf{\color{dtu}Perfect prices}\\[2pt]{\normalsize hourly bids, $\hat\lambda=\lambda^\star$\\$w'$ fixed}};
+\node[ex=cardA, right=\gap cm of A2] (A3) {{\small\bfseries\color{dtu}AE3}\\\textbf{\color{dtu}Artificial errors}\\[2pt]{\normalsize $\hat\lambda_e=\lambda^\star+\eta+\eta_e$\\MAE 2, 4, 8; RMSE 8}};
+% lane b
+\node[ex=white, draw=grey, line width=0.8pt, below=2.9cm of no] (go) {\textbf{Global optimum}\\[2pt]{\normalsize one LP, whole period\\$SW^\star$}};
+\node[ex=cardA, right=\gap cm of go] (B0) {{\small\bfseries\color{dtu}LR0}\\\textbf{\color{dtu}World A}\\[2pt]{\normalsize ISO with SOC, day by day}};
+\node[ex=cardA, right=\gap cm of B0] (B2) {{\small\bfseries\color{dtu}LR2}\\\textbf{\color{dtu}Perfect prices}\\[2pt]{\normalsize hourly bids, $\hat\lambda=\lambda^\star$}};
+\node[ex=cardA, right=\gap cm of B2] (B4) {{\small\bfseries\color{dtu}LR4}\\\textbf{\color{dtu}LEAR}\\[2pt]{\normalsize $\hat\lambda=\mathrm{LEAR}(\lambda^B_{<d})$}};
+% arrows lane a
+\draw[arr] (no) -- node[above, lab]{{\color{plus}\textbf{+} batteries,}\\{\color{plus}SOC in the clearing}} node[below, lab]{\textbf{value of storage}\\($V_A=SW_A-SW^{\text{no}}$)} (A0);
+\draw[arr] (A0) -- node[above, lab, xshift=-0.22cm]{{\color{minus}$\boldsymbol{-}$ SOC in the clearing}\\{\color{plus}\textbf{+} hourly bids}} node[below, lab, xshift=-0.22cm]{\textbf{coordination}\\($V_B$, loss of B)} (A2);
+\draw[arr] (A2) -- node[above, lab]{{\color{plus}\textbf{+} forecast error}\\{\color{plus}(size, shape)}} node[below, lab]{\textbf{forecast error}\\($SW_{\text{AE2}}-SW_{\text{AE3}}$)} (A3);
+% arrows lane b
+\draw[arr] (go) -- node[above, lab]{{\color{plus}\textbf{+} daily horizon,}\\{\color{plus}forecast $w'$}} node[below, lab]{\textbf{daily clearing}\\(gap of A to the optimum)} (B0);
+\draw[arr] (B0) -- node[above, lab, xshift=-0.22cm]{{\color{minus}$\boldsymbol{-}$ SOC in the clearing}\\{\color{plus}\textbf{+} hourly bids}} node[below, lab, xshift=-0.22cm]{\textbf{coordination}, chained\\($V_B$, loss of B)} (B2);
+\draw[arr] (B2) -- node[above, lab]{{\color{plus}\textbf{+} LEAR forecasts}\\{\color{plus}with feedback}} node[below, lab]{\textbf{realistic errors}\\($SW_{\text{LR2}}-SW_{\text{LR4}}$; MAE, RMSE)} (B4);
+\draw[-{Stealth[length=3mm]}, line width=1.2pt, grey, dashed] (no.west) -- ++(-0.38,0) |- node[pos=0.2, right, font=\sffamily\small, text=grey, align=left]{also the reference in LR: $V^\star$, $V_A$, $V_B$} (go.west);
+% map 3 -> 4
+\draw[-{Stealth[length=3mm]}, line width=1.2pt, grey, dashed] (A3.south) -- node[left, font=\sffamily\small, text=grey, align=right]{which artificial error\\matches LEAR?} (B4.north);
+% lanes background
+% w' mini blocks
+\tikzset{wm/.style={draw=dtu, line width=0.7pt, fill=white, rounded corners=4pt, text width=3.9cm, align=center, inner sep=4pt, minimum height=0.95cm, font=\sffamily\normalsize, below=0.18cm of #1}}
+\node[wm=go] (wgo) {$w'$: none\\{\small one LP}};
+\node[wm=B0] (wB0) {$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$\\{\small LEAR on $\lambda^\star_{<d}$}};
+\node[wm=B2] (wB2) {$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$\\{\small LEAR on $\lambda^\star_{<d}$ (as LR0)}};
+\node[wm=B4] (wB4) {$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$\\{\small LEAR on $\lambda^B_{<d}$}};
+\coordinate (wA2t) at ($(A2.north)+(0,0.55)$);
+\coordinate (tA) at ($(no.north)+(0,0.75)$);\coordinate (tB) at ($(go.north)+(0,0.75)$);
+\begin{scope}[on background layer]
+\node[fill=lane, rounded corners=10pt, fit=(no)(A3)(tA), inner xsep=14pt, inner ysep=12pt] (la) {};
+\node[fill=lane, rounded corners=10pt, fit=(go)(B4)(tB)(wgo)(wB4), inner xsep=14pt, inner ysep=12pt] (lb) {};
+\node[draw=ink, dashed, line width=1.4pt, rounded corners=10pt, fit=(A2)(A3)(B2)(B4)(wB2)(wB4)(wA2t), inner xsep=5pt, inner ysep=8pt] (wb) {};
+\end{scope}
+\node[anchor=north west, font=\sffamily\bfseries, text=ink, fill=lane, inner sep=2pt] at ($(wb.north west)+(0.3,-0.12)$) {World B \;{\mdseries hourly market, the batteries bid}};
+\node[anchor=north west, font=\sffamily\bfseries, text=dtu] at ($(la.north west)+(0.25,-0.1)$) {AE \; Artificial errors \quad {\mdseries\color{grey} single days; start SOC and $w'=\pi$ from the global optimum}};
+\node[anchor=north west, font=\sffamily\bfseries, text=dtu] at ($(lb.north west)+(0.25,-0.1)$) {LR \; LEAR \quad {\mdseries\color{grey} chained days, $w'$ from LEAR}};
+% battery problem k+1
+\node[fill=orange!12, rounded corners=8pt, anchor=north west, minimum width=0pt, inner sep=9pt, align=left] (k1) at ($(lb.south west)+(0,-0.45)$) {\textbf{\color{orng}5 \; Battery problem $k{+}1$ (optional)} \qquad {\color{plus}\textbf{+} a more realistic bid} \qquad $\rightarrow$ repeat AE2, AE3, LR2 and LR4, and compare with version $k$};
+\draw[-{Stealth[length=3mm]}, line width=1.6pt, orng] (la.east) -- ++(0.7,0) |- (k1.east);
+\draw[line width=1.6pt, orng] (lb.east) -- ++(0.7,0);
+\node[anchor=north west, font=\sffamily\normalsize, text=ink] at ($(k1.south west)+(0.1,-0.25)$) {{\color{plus}\textbf{+} what we add} \qquad {\color{minus}$\boldsymbol{-}$ what we remove} \qquad \textbf{\color{dtu}bold}: what the comparison isolates \qquad {\color{grey}every arrow is a comparison}};
+\end{tikzpicture}
+\end{document}

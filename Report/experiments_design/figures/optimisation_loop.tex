@@ -1,0 +1,91 @@
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+\definecolor{dtublue}{HTML}{2F3EEA}\definecolor{navy}{HTML}{030F4F}\definecolor{grey}{HTML}{6B6B6B}
+\definecolor{cardA}{HTML}{E8EAFC}\definecolor{cardB}{HTML}{EEF0F4}\definecolor{orange}{HTML}{E8742A}\definecolor{orangebg}{HTML}{FDEBE1}\definecolor{greenbg}{HTML}{E3F2E6}\definecolor{green}{HTML}{2E7D32}
+\begin{document}\hyphenpenalty=10000\exhyphenpenalty=10000
+\begin{tikzpicture}[font=\sffamily,
+  box/.style={rounded corners=6pt, fill=#1, draw=none, align=left, inner sep=9pt, text width=7.2cm},
+  resbox/.style={rounded corners=5pt, fill=white, draw=dtublue, dashed, line width=0.9pt, align=left, inner sep=7pt, text width=7.2cm, font=\sffamily\small},
+  num/.style={circle, fill=dtublue, text=white, font=\sffamily\bfseries\large, minimum size=0.75cm, inner sep=0},
+  arr/.style={-{Stealth[length=3.5mm,width=3mm]}, line width=1.6pt, dtublue},
+  lab/.style={font=\sffamily\bfseries\small, text=dtublue}]
+% ---------------- row 1
+\coordinate (x0) at (3.9175,0); \coordinate (x1) at (13.2525,0);
+\node[box=cardA, anchor=north west, text width=9.6cm] (iso) at (0,0) {\textcolor{navy}{\textbf{\Large The ISO's problem}} \textcolor{grey}{(SOC design)}\\[3pt]
+$\min\ \text{cost}$\\ s.t.\ balance $[\lambda^\star_t]$, SOC of every battery\\[3pt]
+{\color{white}\rule[2pt]{9.6cm}{1.6pt}}\\[1pt]{\small\textbf{(In the experiments)} \textcolor{dtublue}{\textbf{run day by day}} = world A: $SW_A$, prices {\boldmath$\lambda^\star$}, with the batteries' {\boldmath$w'$}: \textbf{fixed} (artificial errors) or, with LEAR, {\boldmath$h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$}, LEAR on $\lambda^\star_{<d}$}\\[3pt]{\small\textcolor{dtublue}{\textbf{run once over the whole period}}, no end value: the \textbf{global optimum} $SW^\star$, $V^\star$; benchmark for \textbf{chained days} only}};
+\node[box=cardB, anchor=north west] (bat) at ($(iso.north east)+(1.5,0)$) {\textcolor{navy}{\textbf{\Large Battery problem, version $k$}}\\[4pt]
+$P_{\mathrm{SOC}}:\ \max\ \sum_t \hat\lambda_t(g_t-p_t)-\varepsilon p_t-\zeta g_t+w'\,s_{24}$\\[2pt]
+{\small s.t.\ SOC, power and energy limits}\\[3pt]
+{\small\textcolor{dtublue}{\textbf{bids}}: $(u_t,\,c_t,\,p^0_t,\,g^0_t)=f(\hat\lambda,\,w')$,\ \ $w'=h(\hat\lambda,\,\hat\lambda_{d+1})$}\\[3pt]
+{\small $k=0$: $P_{\mathrm{SOC}}$, what the ISO's problem asks of each battery at its prices}};
+\node[num] at (iso.north west) {0};\node[num] at (bat.north west) {1};
+\draw[arr] (iso.east |- bat.center) -- node[above, lab]{derive} (bat.west |- bat.center);
+% ---------------- row 2: tests
+\coordinate (r2) at ($(bat.center |- iso.south)+(0,-1.3)$);
+\node[box=cardB, anchor=north] (perf) at (x0 |- r2) {\textcolor{navy}{\textbf{\Large Test with perfect prices}}\\[3pt]
+{\boldmath$\hat\lambda=\lambda^\star$}, hourly market, two versions:\\ \textbf{AE2} for step 3: \textbf{single days}, {\boldmath$w'$} \textbf{fixed}\\ \textbf{LR2} for step 4: \textbf{chained days}, bids at {\boldmath$\lambda^\star_d$},\\ \hspace*{1.1em}{\boldmath$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$}, LEAR on {\boldmath$\lambda^\star_{<d}$} (as LR0)\\[3pt]
+{\small\textcolor{dtublue}{\textbf{gap}} to the ISO: what the \textbf{bidding format} costs, with no forecast error for today}};
+\node[box=cardB, anchor=north] (art) at ($(x1 |- r2)+(0,-1.5)$) {\textcolor{navy}{\textbf{\Large Test with artificial errors}}\\[3pt]
+{\boldmath$\hat\lambda_e=\lambda^\star+\eta+\eta_e$}, MAE 2, 4, 8 and RMSE 8, \textbf{single days}\\ start SOC and {\boldmath$w'=\pi$} from the global optimum\\[3pt]
+{\small\textcolor{dtublue}{\textbf{gap}} to perfect prices \textbf{AE2}: what an error of \textbf{known size and shape} costs}};
+\node[box=cardB, anchor=north west] (lear) at ($(art.east |- r2)+(1.5,0)$) {\textcolor{navy}{\textbf{\Large Test with LEAR}}\\[3pt]
+{\boldmath$\hat\lambda^{\mathrm{LEAR}}_d=\mathrm{LEAR}\big(\lambda^B_{d-1},\lambda^B_{d-2},\dots\big)$}\\ past prices of its own world\\ whole period, \textbf{chained days}\\ {\boldmath$w'=h\big(\hat\lambda^{\mathrm{LEAR}}_d,\hat\lambda^{\mathrm{LEAR}}_{d+1}\big)$}\\[3pt]
+{\small\textcolor{dtublue}{\textbf{gap}} to perfect prices \textbf{LR2}: what \textbf{realistic errors}, created by the batteries themselves, cost}};
+\node[num] at (perf.north west) {2};\node[num] at (art.north west) {3};\node[num] at (lear.north west) {4};
+\draw[-{Stealth[length=3mm,width=2.6mm]}, line width=1.4pt, dtublue] ($(lear.north east)+(-0.85,0)$) arc[start angle=180, end angle=-90, radius=0.85]; \node[anchor=south east, font=\sffamily\bfseries\small, text=dtublue, align=right, inner sep=2pt] at ($(lear.north east)+(-1.0,0.05)$) {check stationarity (ADF, KPSS)\\$\rightarrow$ adjust LEAR};
+\coordinate (yy) at ($(iso.south)+(0,-0.65)$); \draw[arr] ($(x0 |- iso.south)+(-1.6,0)$) -- node[right, lab]{$\lambda^\star$} ($(x0 |- perf.north)+(-1.6,0)$); \draw[arr] (bat.south) -- (bat.south |- yy) -- (perf.north |- yy) -- (perf.north);
+\draw[arr] (perf.east |- art.center) -- node[above, lab]{AE2} (art.west);\draw[arr] (art.east) -- (lear.west |- art.center);\draw[arr] ($(perf.east |- r2)+(0,-0.75)$) -- node[above, lab]{LR2} ($(lear.west |- r2)+(0,-0.75)$);
+% decision and loop
+\node[diamond, aspect=2.2, fill=white, draw=dtublue, line width=1.4pt, align=center, inner sep=1pt, font=\sffamily\bfseries\normalsize, text=navy, anchor=center] (dec) at ($(lear.east)+(5.25,0)$) {gap still\\worth closing?};
+\draw[arr] (lear) -- (dec);
+\node[box=orangebg, anchor=center, text width=9.0cm] (chg) at (dec.center |- bat.center) {\textcolor{navy}{\textbf{\Large New battery problem: $k+1$}}\\[4pt]
+\renewcommand{\arraystretch}{1.5}\begin{tabular}{@{}l@{\hspace{10pt}}l@{}}
+$\max\ P_{\mathrm{SOC}}-\rho\sum_t\big|q^{\mathrm{bid}}_t-q^{\mathrm{clr}}_t\big|$ & \textcolor{orange}{\textbf{\small not clearing}}\\
+$\max\ P_{\mathrm{SOC}},\ \ g_t=\sum_b g_{tb}$ at prices $c_{tb}$ & \textcolor{orange}{\textbf{\small several blocks}}\\
+$\max\ \sum_\omega \pi_\omega\,P_{\mathrm{SOC}}(\lambda_\omega)$ & \textcolor{orange}{\textbf{\small scenarios}}\\
+\end{tabular}\\[2pt]
+{\small each change justified by how real owners bid}};
+\node[num, fill=orange] at (chg.north west) {5};
+\draw[arr, orange] (dec.north) -- node[right, font=\sffamily\bfseries\small, text=orange]{yes} (chg.south);
+\draw[arr, orange] (chg.west) -- (bat.east |- chg.west);
+% ---------------- row 3: results
+\node[resbox, anchor=north] (o2) at ($(perf.south)+(0,-0.9)$) {\textcolor{navy}{\textbf{\normalsize Results}}\\[2pt]
+$SW_B$ and $V_B=SW_B-SW^{\mathrm{no}}$\\
+loss against the ISO: $(V_A-V_B)/V_A$\\
+gap to global optimum (LR2): $(V^\star-V_B)/V^\star$\\
+battery profits and the rest of the system\\
+prices $\lambda^B$ against $\lambda^\star$, load shed, $w'$};
+\node[resbox, anchor=north] (o3) at ($(art.south)+(0,-0.9)$) {\textcolor{navy}{\textbf{\normalsize Results}}\\[2pt]
+everything of step 2, for each error setting\\
+loss against \textbf{error size} (MAE) and \textbf{shape} (RMSE/MAE)\\
+effect of the \textbf{shared} and the \textbf{own} part of the error\\
+a distribution over many independent days};
+\node[resbox, anchor=north] (o4) at ($(lear.south)+(0,-0.9)$) {\textcolor{navy}{\textbf{\normalsize Results}}\\[2pt]
+everything of step 2, over the whole period\\
+MAE and RMSE that LEAR reaches: \textbf{where it sits} on the map of step 3\\
+loss \textbf{over time}: does it fall as LEAR learns?\\
+the feedback: batteries forecast prices they move};
+\draw[arr, dashed, line width=1.1pt] (perf.south) -- (o2.north);
+\draw[arr, dashed, line width=1.1pt] (art.south) -- (o3.north);
+\draw[arr, dashed, line width=1.1pt] (lear.south) -- (o4.north);
+\node[box=greenbg, anchor=north, text width=7.0cm] (res) at ($(dec.south)+(0,-1.6)$) {\textcolor{navy}{\textbf{\Large Result}}\\[3pt]
+the battery problem that comes \textbf{closest to the ISO optimum}, and the gap that remains: \textbf{the cost of the hourly market}};
+\node[num, fill=green] at (res.north west) {6};
+\draw[arr, green] (dec.south) -- node[right, font=\sffamily\bfseries\small, text=green]{no} (res.north);
+
+% ---------------- nomenclature
+\coordinate (nl) at (o2.west |- 0,0);
+\path let \p1=(o2.south), \p2=(o3.south), \p3=(o4.south), \p4=(res.south) in coordinate (nb) at (0, {min(min(\y1,\y2),min(\y3,\y4))});
+\node[rounded corners=6pt, fill=cardB, anchor=north west, inner sep=9pt, align=left, font=\sffamily\small] (nom) at ($(iso.west |- nb)+(0,-0.8)$) {%
+\textcolor{navy}{\textbf{\normalsize Nomenclature}}\\[3pt]
+\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}l@{\hspace{6pt}}l@{\hspace{20pt}}l@{\hspace{6pt}}l@{\hspace{20pt}}l@{\hspace{6pt}}l@{\hspace{20pt}}l@{\hspace{6pt}}l@{\hspace{20pt}}l@{\hspace{6pt}}l@{}}
+$\lambda^\star_t$ & ISO (optimal) price, hour $t$ & $p_t,\ g_t$ & charge, discharge (MW) & $u_t,\ c_t$ & bid price to charge, to discharge & $\omega,\ \pi_\omega,\ \lambda_\omega$ & scenario, probability, prices & $SW_A,\ SW_B,\ SW^{\mathrm{no}}$ & welfare of A, B, without storage\\
+$\hat\lambda_t,\ \hat\lambda_{d+1}$ & forecast of today, tomorrow & $s_{24}$ & energy stored at midnight & $p^0_t,\ g^0_t$ & quantities bid and offered & $g_{tb},\ c_{tb}$ & block $b$: quantity, price & $V=SW-SW^{\mathrm{no}}$ & value of storage\\
+$\lambda^B_t$ & price of the hourly market & $\varepsilon,\ \zeta$ & wear cost of charge, discharge & $q^{\mathrm{bid}}_t,\ q^{\mathrm{clr}}_t$ & quantity bid, quantity cleared & $P_{\mathrm{SOC}},\ k$ & battery's problem, its version & $V^\star$ & value at the global optimum\\
+$\eta,\ \eta_e$ & error shared by all, own to battery $e$ & $w'$ & end value of stored energy & $\rho$ & penalty per MWh not cleared & & & MAE, RMSE & mean absolute, root mean square error\\
+\end{tabular}};
+\end{tikzpicture}
+\end{document}
